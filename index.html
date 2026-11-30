@@ -1,0 +1,840 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Calculadora de combate dos mods Merlinz para Hytale: dano, defesa, crítico e vida dos monstros por zona.">
+<title>Calculadora de Combate Merlinz</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a bancada à esquerda (o personagem, a arma, a armadura, os acessórios), o alvo e o resultado fixos à direita. */
+:root {
+  --bg: #e9edf1;
+  --panel: #f7f9fb;
+  --line: #c9d1da;
+  --ink: #18212b;
+  --muted: #5a6776;
+  --accent: #2c5bc4;
+  --accent-ink: #ffffff;
+  --ember: #c4621d;
+  --good: #23824f;
+  --bad: #b3342c;
+  --gold: #a87a12;
+  --field: #ffffff;
+  --display: "Barlow Condensed", "Arial Narrow", Arial, sans-serif;
+  --body: Inter, "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12171d; --panel: #1a2129; --line: #2e3a46; --ink: #e4e9ef; --muted: #93a1b0; --accent: #6f9bff;
+    --accent-ink: #0d1420; --ember: #f08a45; --good: #4fc187; --bad: #f0716a; --gold: #e0b440; --field: #10151b;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12171d; --panel: #1a2129; --line: #2e3a46; --ink: #e4e9ef; --muted: #93a1b0; --accent: #6f9bff;
+  --accent-ink: #0d1420; --ember: #f08a45; --good: #4fc187; --bad: #f0716a; --gold: #e0b440; --field: #10151b;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.45 var(--body); }
+.wrap { max-width: 1280px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 40px; }
+header.top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px;
+  border-bottom: 2px solid var(--ink); padding-bottom: 10px; margin-bottom: 18px; }
+h1 { font: 700 2rem/1 var(--display); letter-spacing: .02em; margin: 0; text-transform: uppercase; text-wrap: balance; }
+.sub { color: var(--muted); margin: 0; max-width: 62ch; }
+.grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.sticky { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); }
+@media (max-width: 900px) { .sticky { position: static; } }
+section.box { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px;
+  min-width: 0; }
+h2 { font: 600 1.15rem/1.1 var(--display); text-transform: uppercase; letter-spacing: .06em; margin: 0 0 10px;
+  display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+h2 small { font: 400 .78rem var(--body); text-transform: none; letter-spacing: 0; color: var(--muted); }
+h3 { font: 600 .95rem var(--display); text-transform: uppercase; letter-spacing: .06em; margin: 12px 0 6px; color: var(--muted); }
+.fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 12px; }
+label { display: flex; flex-direction: column; gap: 3px; font-size: .8rem; color: var(--muted); min-width: 0; }
+select, input[type=number], input[type=search] { font: 500 .9rem var(--body); color: var(--ink); background: var(--field);
+  border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; width: 100%; min-width: 0; }
+select:focus-visible, input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+.pts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.pts label b { font: 600 .85rem var(--display); letter-spacing: .05em; text-transform: uppercase; color: var(--ink); }
+.left { font-size: .8rem; color: var(--muted); margin-top: 6px; }
+.left.over { color: var(--bad); font-weight: 600; }
+.piece { display: grid; grid-template-columns: 90px minmax(0, 1fr) 80px; gap: 8px; align-items: end; padding: 8px 0;
+  border-top: 1px dashed var(--line); }
+.piece:first-of-type { border-top: 0; }
+.piece .name { font: 600 .95rem var(--display); text-transform: uppercase; letter-spacing: .05em; padding-bottom: 7px; }
+.gems { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; }
+.gem { display: grid; grid-template-columns: minmax(0, 1fr) 92px; gap: 4px; }
+.gem select { font-size: .8rem; padding: 4px 6px; }
+@media (max-width: 480px) { .piece { grid-template-columns: minmax(0, 1fr) 80px; } .piece .name { grid-column: 1 / -1; padding: 0; } }
+.toggles { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.toggles label { flex-direction: row; align-items: center; gap: 6px; color: var(--ink); font-size: .85rem; }
+.warn { color: var(--bad); font-size: .8rem; margin: 6px 0 0; }
+.warn:empty { display: none; }
+.note { color: var(--muted); font-size: .78rem; margin: 8px 0 0; }
+.verdict { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.chip { font: 600 .8rem var(--display); text-transform: uppercase; letter-spacing: .06em; padding: 3px 8px; border-radius: 3px;
+  border: 1px solid currentColor; }
+.chip.good { color: var(--good); } .chip.bad { color: var(--bad); } .chip.mid { color: var(--gold); }
+.duel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 480px) { .duel { grid-template-columns: minmax(0, 1fr); } }
+.side { border: 1px solid var(--line); border-radius: 5px; padding: 10px 12px; min-width: 0; }
+.side h4 { margin: 0 0 6px; font: 600 .9rem var(--display); text-transform: uppercase; letter-spacing: .06em; }
+.side.me h4 { color: var(--accent); } .side.foe h4 { color: var(--ember); }
+.big { font: 700 2rem/1 var(--display); font-variant-numeric: tabular-nums; }
+.big small { font: 500 .85rem var(--body); color: var(--muted); }
+dl.kv { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; margin: 8px 0 0; font-size: .85rem; }
+dl.kv dt { color: var(--muted); } dl.kv dd { margin: 0; font: 500 .85rem var(--mono); text-align: right;
+  font-variant-numeric: tabular-nums; }
+.bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; margin-top: 8px; }
+.bar i { display: block; height: 100%; background: var(--good); }
+.bar.hurt i { background: var(--bad); }
+details { margin-top: 10px; }
+summary { cursor: pointer; font: 600 .9rem var(--display); text-transform: uppercase; letter-spacing: .06em; }
+.tbl { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .8rem; }
+th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+td.n { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.monster-meta { font-size: .8rem; color: var(--muted); margin-top: 6px; }
+button.ghost { font: 600 .8rem var(--display); text-transform: uppercase; letter-spacing: .06em; background: transparent;
+  color: var(--accent); border: 1px solid var(--accent); border-radius: 4px; padding: 5px 10px; cursor: pointer; }
+footer { margin-top: 24px; color: var(--muted); font-size: .78rem; max-width: 90ch; }
+footer p { margin: 4px 0; }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <h1>Calculadora de Combate</h1>
+    <p class="sub">Monte o personagem do Vires, com o equipamento do Incus e os acessórios do Ornamenta, escolha um
+      monstro do Hytale e veja o duelo golpe a golpe. A conta é a mesma do jogo: o <code>HitRule</code> e o
+      <code>MonsterRule</code> do Vires.</p>
+  </header>
+
+  <div class="grid">
+    <div class="col">
+      <section class="box" aria-labelledby="h-char">
+        <h2 id="h-char">Personagem <small id="pointsInfo"></small></h2>
+        <div class="fields">
+          <label>Nível <input id="level" type="number" min="1" max="100" value="70"></label>
+          <label>Classe <select id="klass"></select></label>
+          <label>Grau de ascensão <select id="grade"></select></label>
+          <label>Tabela dos status <select id="table">
+            <option value="new">Atual (o Vires de hoje)</option>
+            <option value="old">Anterior (antes da #454)</option>
+          </select></label>
+        </div>
+        <h3>Pontos de status</h3>
+        <div class="pts">
+          <label><b>Força</b><input id="pF" type="number" min="0" value="127"></label>
+          <label><b>Inteligência</b><input id="pI" type="number" min="0" value="127"></label>
+          <label><b>Destreza</b><input id="pD" type="number" min="0" value="126"></label>
+        </div>
+        <p class="left" id="pointsLeft"></p>
+        <div class="toggles" style="margin-top:8px">
+          <button class="ghost" type="button" id="splitMain">2/3 no status da classe</button>
+          <button class="ghost" type="button" id="splitEven">Dividir em três</button>
+        </div>
+      </section>
+
+      <section class="box" aria-labelledby="h-weapon">
+        <h2 id="h-weapon">Arma <small id="weaponInfo"></small></h2>
+        <div class="fields">
+          <label>Família <select id="wFamily"></select></label>
+          <label>Material <select id="wMaterial"></select></label>
+          <label>Aprimoramento <select id="wEnh"></select></label>
+        </div>
+        <div class="gems" id="wGems" style="margin-top:8px"></div>
+        <p class="warn" id="weaponWarn"></p>
+      </section>
+
+      <section class="box" aria-labelledby="h-armor">
+        <h2 id="h-armor">Armadura <small id="armorInfo"></small></h2>
+        <div class="toggles"><label>Material de todas <select id="aAll"></select></label></div>
+        <div id="pieces"></div>
+        <p class="warn" id="armorWarn"></p>
+      </section>
+
+      <section class="box" aria-labelledby="h-acc">
+        <h2 id="h-acc">Acessórios <small>Ornamenta</small></h2>
+        <div id="accessories"></div>
+        <p class="warn" id="accWarn"></p>
+        <p class="note">O aprimoramento do acessório (Incus) soma o percentual do nível sobre o bônus base dele: o
+          amuleto +10 dá o dobro.</p>
+        <div class="toggles"><label><input type="checkbox" id="lsProposal"> Vampirismo proposto ao Ornamenta (#42) e ao
+          Incus (#131): o amuleto, a Blood e a Leech</label></div>
+        <div class="toggles"><label>Aura do Mestre (§5.24, ligada; abre no Honrado e no grau II):
+          <select id="aura"><option value="">Nenhuma</option><option value="ice">Gelo (defesa)</option>
+          <option value="fire">Fogo (equilibrada)</option><option value="lightning">Raio (ataque)</option></select></label></div>
+      </section>
+    </div>
+
+    <div class="col sticky">
+      <section class="box" aria-labelledby="h-foe">
+        <h2 id="h-foe">Inimigo</h2>
+        <div class="fields">
+          <label style="grid-column:1/-1">Buscar <input id="mSearch" type="search" placeholder="Rex, pretoriano, urso…"></label>
+          <label style="grid-column:1/-1">Monstro <select id="monster"></select></label>
+          <label>Zona <select id="mZone"></select></label>
+          <label>Nível <input id="mLevel" type="number" min="1" max="120"></label>
+          <label>Tipo <select id="mRank">
+            <option value="common">Comum</option><option value="elite">Elite</option><option value="boss">Chefe</option>
+          </select></label>
+          <label>Dano base <input id="mDmg" type="number" min="0" step="1"></label>
+        </div>
+        <p class="monster-meta" id="mMeta"></p>
+        <h3>Comparar com antes da #454</h3>
+        <div class="toggles">
+          <label><input type="checkbox" id="oldHp"> Vida do monstro +8% por nível (hoje 4%)</label>
+          <label><input type="checkbox" id="oldZone"> Sem a dificuldade da zona</label>
+          <label><input type="checkbox" id="rankDamage579"> O dano da elite e do chefe da #578 (o dos comuns da zona e o chefe ×2; hoje o de elite e o chefe ×1, #582)</label>
+          <label><input type="checkbox" id="oldEliteZone"> A elite e o chefe com a dificuldade própria de antes da #578 (vida ×11,15 a ×15,35; hoje a dos comuns)</label>
+          <label><input type="checkbox" id="strongRef"> Dificuldade das zonas, a elite e o chefe de antes (pelo mais forte; hoje é pelo mais fraco)</label>
+          <label><input type="checkbox" id="oldWeapons"> Armas de antes (orbe, arco, besta, ônix e prisma)</label>
+          <label><input type="checkbox" id="noPenalty"> Sem a penalidade da zona acima do nível</label>
+          <label><input type="checkbox" id="inInstance"> Dentro de uma instância (masmorra ou portal): sem a penalidade da zona (#580)</label>
+          <label><input type="checkbox" id="noLowerBonus"> Sem o bônus contra o monstro abaixo do nível (#547)</label>
+        </div>
+      </section>
+
+      <section class="box" aria-labelledby="h-res" aria-live="polite">
+        <h2 id="h-res">Duelo</h2>
+        <div class="verdict" id="verdict"></div>
+        <div class="duel">
+          <div class="side me">
+            <h4>Você bate</h4>
+            <div class="big" id="hitsToKill"></div>
+            <div class="bar"><i id="barFoe"></i></div>
+            <dl class="kv" id="meKv"></dl>
+          </div>
+          <div class="side foe">
+            <h4>O monstro bate</h4>
+            <div class="big" id="hitsToDie"></div>
+            <div class="bar hurt"><i id="barMe"></i></div>
+            <dl class="kv" id="foeKv"></dl>
+          </div>
+        </div>
+        <details>
+          <summary>Os atributos do personagem</summary>
+          <div class="tbl"><table id="attrTable"></table></div>
+        </details>
+        <details>
+          <summary>O aprimoramento da arma</summary>
+          <div class="tbl"><table id="enhTable"></table></div>
+        </details>
+      </section>
+    </div>
+  </div>
+
+  <footer>
+    <p><b>Como a conta é feita.</b> O seu golpe: o dano da arma do material, mais o fixo, vezes (1 + o dano universal
+      + o do tipo + o do golpe leve ou do projétil); o crítico multiplica por (1 + 50% + o dano crítico); a defesa do
+      monstro (+0,3% por nível, até 80%) corta o golpe. O golpe médio leva a chance de crítico. A vida do monstro: a do
+      jogo vezes (1 + 4% por nível), vezes o do tipo (elite ×1,5, chefe ×2; o Banqueteiro e o Gobliterador ×1,5) e a dificuldade da zona. O golpe do monstro:
+      o dano do jogo vezes (1 + 4% por nível), vezes o do tipo (elite ×1,5, chefe ×1; o Banqueteiro e o Gobliterador ×1,5) e a dificuldade da zona
+      (a elite e o chefe pelo dano de elite dela: ×1, ×1,65, ×2,7 e ×4,95; #582); a
+      resistência da armadura do jogo e a defesa do Vires (a universal mais a física, até 80%) o cortam, uma depois da
+      outra. <b>A penalidade da zona</b>: o personagem está na zona do monstro; cada zona que ele pulou (o nível dele
+      abaixo do mínimo dela) tira 20% do seu golpe, e as zonas se multiplicam (×0,64 com duas); e tira 10
+      pontos da sua defesa, que se somam, sem passar de zero. Dentro de uma instância (as masmorras e os portais do jogo
+      e do Endgame &amp; QoL), ela não vale. <b>O vampirismo por golpe</b> é o do golpe normal, sem o
+      crítico, e a parte da sua vida que ele cura.</p>
+    <p><b>O que fica fora.</b> As habilidades, as passivas, as características das classes, a cura, o bloqueio, a
+      esquiva, o golpe carregado e os efeitos (queimar, envenenar, congelar). O tempo de cada golpe vem das interações do
+      jogo (a besta é aproximada); o dano por segundo supõe golpes seguidos. O veredito supõe um golpe do monstro a cada
+      1,2 s. A resistência da armadura do jogo e a defesa do Vires se multiplicam.</p>
+    <p id="sourceNote"></p>
+  </footer>
+</div>
+
+<script>
+const DATA = {"source":"release-0.7.7-Assets.zip","zones":[{"key":"Emerald_Wilds","name":"Zona 1 · Selvas Esmeralda","min":1,"max":20},{"key":"Howling_Sands","name":"Zona 2 · Areias Uivantes","min":20,"max":45},{"key":"Whisperfrost_Frontiers","name":"Zona 3 · Fronteiras Sussurrantes","min":45,"max":70},{"key":"Devastated_Lands","name":"Zona 4 · Terras Devastadas","min":70,"max":100}],"monsters":[{"id":"Antelope","name":"Antílope","hp":81,"dmg":25,"dmgSource":"golpe do papel","rank":"common","zones":{"Howling_Sands":[23,26,"tabela Monsters.Roles"]}},{"id":"Archaeopteryx","name":"Arqueoptérix","hp":61,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Devastated_Lands":[73,78,"tabela Monsters.Roles"]}},{"id":"Armadillo","name":"Tatu","hp":103,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Howling_Sands":[23,26,"tabela Monsters.Roles"]}},{"id":"Bat","name":"Morcego","hp":15,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[1,3,"tabela Monsters.Roles"],"Howling_Sands":[20,23,"tabela Monsters.Roles"],"Devastated_Lands":[70,73,"tabela Monsters.Roles"]}},{"id":"Bat_Ice","name":"Morcego de Gelo","hp":25,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Whisperfrost_Frontiers":[45,48,"tabela Monsters.Roles"]}},{"id":"Bear_Grizzly","name":"Urso-Pardo","hp":124,"dmg":38,"dmgSource":"golpe do papel","rank":"common","zones":{"Emerald_Wilds":[11,15,"tabela Monsters.Roles"],"Whisperfrost_Frontiers":[59,64,"tabela Monsters.Roles"]}},{"id":"Bear_Polar","name":"Urso-Polar","hp":103,"dmg":48,"dmgSource":"golpe do papel","rank":"common","zones":{"Whisperfrost_Frontiers":[60,65,"tabela Monsters.Roles"]}},{"id":"Bison","name":"Bisão","hp":126,"dmg":45,"dmgSource":"golpe do papel","rank":"common","zones":{"Whisperfrost_Frontiers":[50,54,"tabela Monsters.Roles"]}},{"id":"Bluebird","name":"Azulão","hp":15,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[1,3,"tabela Monsters.Roles"]}},{"id":"Bluegill","name":"Peixe-Sol","hp":29,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[1,3,"tabela Monsters.Roles"],"Whisperfrost_Frontiers":[45,48,"tabela Monsters.Roles"]}},{"id":"Boar","name":"Javali","hp":81,"dmg":10,"dmgSource":"golpe do papel","rank":"common","zones":{"Emerald_Wilds":[4,7,"tabela Monsters.Roles"],"Whisperfrost_Frontiers":[49,53,"tabela Monsters.Roles"]}},{"id":"Bunny","name":"Láparo","hp":25,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[1,4,"tabela Monsters.Roles"]}},{"id":"Cactee","name":"Cactito","hp":61,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Howling_Sands":[28,31,"tabela Monsters.Roles"]}},{"id":"Camel","name":"Camelo","hp":126,"dmg":30,"dmgSource":"golpe do papel","rank":"common","zones":{"Howling_Sands":[24,28,"tabela Monsters.Roles"]}},{"id":"Catfish","name":"Bagre","hp":29,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[1,3,"tabela Monsters.Roles"],"Howling_Sands":[20,23,"tabela Monsters.Roles"]}},{"id":"Chicken","name":"Galinha","hp":29,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[1,4,"tabela Monsters.Roles"]}},{"id":"Chicken_Desert","name":"Galinha do Deserto","hp":38,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Howling_Sands":[20,24,"tabela Monsters.Roles"]}},{"id":"Chicken_Undead","name":"Galinha Zumbi","hp":61,"dmg":23,"dmgSource":"golpe do papel","rank":"common","zones":{"Devastated_Lands":[73,78,"tabela Monsters.Roles"]}},{"id":"Clownfish","name":"Peixe-Palhaço","hp":20,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[1,3,"tabela Monsters.Roles"],"Howling_Sands":[20,23,"tabela Monsters.Roles"]}},{"id":"Cow","name":"Vaca","hp":103,"dmg":20,"dmgSource":"golpe do papel","rank":"common","zones":{"Emerald_Wilds":[3,6,"tabela Monsters.Roles"],"Whisperfrost_Frontiers":[48,51,"tabela Monsters.Roles"]}},{"id":"Cow_Undead","name":"Vaca Zumbi","hp":124,"dmg":35,"dmgSource":"golpe do papel","rank":"common","zones":{"Devastated_Lands":[79,84,"tabela Monsters.Roles"]}},{"id":"Crab","name":"Caranguejo","hp":49,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[2,4,"tabela Monsters.Roles"],"Howling_Sands":[21,24,"tabela Monsters.Roles"]}},{"id":"Crawler_Void","name":"Rastejante do Vazio","hp":70,"dmg":16,"dmgSource":"golpe do papel","rank":"common","zones":{"Emerald_Wilds":[7,11,"tabela Monsters.Roles"],"Howling_Sands":[28,33,"tabela Monsters.Roles"],"Whisperfrost_Frontiers":[53,58,"tabela Monsters.Roles"]}},{"id":"Crocodile","name":"Crocodilo","hp":145,"dmg":48,"dmgSource":"golpe do papel","rank":"common","zones":{"Howling_Sands":[34,39,"tabela Monsters.Roles"]}},{"id":"Crow","name":"Gralha-Preta","hp":20,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[1,3,"tabela Monsters.Roles"],"Whisperfrost_Frontiers":[45,48,"tabela Monsters.Roles"]}},{"id":"Deer_Stag","name":"Cervo","hp":103,"dmg":25,"dmgSource":"golpe do papel","rank":"common","zones":{"Emerald_Wilds":[4,7,"tabela Monsters.Roles"]}},{"id":"Dragon_Fire","name":"Dragão de Brasa","hp":400,"dmg":null,"dmgSource":null,"rank":"boss","zones":{"Devastated_Lands":[110,110,"chefe: topo da zona + 10"]}},{"id":"Dragon_Frost","name":"Dragão de Gelo","hp":400,"dmg":null,"dmgSource":null,"rank":"boss","zones":{"Whisperfrost_Frontiers":[80,80,"chefe: topo da zona + 10"]}},{"id":"Duck","name":"Pato","hp":25,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[1,3,"tabela Monsters.Roles"]}},{"id":"Dungeon_Feastmaster_Boss","name":"Banqueteiro","hp":1950,"dmg":null,"dmgSource":null,"rank":"boss","zones":{"Devastated_Lands":[110,110,"chefe: topo da zona + 10"]}},{"id":"Eel_Moray","name":"Moreia","hp":74,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Howling_Sands":[26,30,"tabela Monsters.Roles"],"Whisperfrost_Frontiers":[51,55,"tabela Monsters.Roles"]}},{"id":"Emberwulf","name":"Lobo de Brasa","hp":193,"dmg":64,"dmgSource":"golpe do papel","rank":"common","zones":{"Devastated_Lands":[93,99,"tabela Monsters.Roles"]}},{"id":"Eye_Void","name":"Olho do Vazio","hp":100,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[11,14,"tabela Monsters.Roles"],"Howling_Sands":[33,38,"tabela Monsters.Roles"],"Whisperfrost_Frontiers":[58,63,"tabela Monsters.Roles"]}},{"id":"Fen_Stalker","name":"Perseguidor do Pântano","hp":74,"dmg":29,"dmgSource":"golpe do papel","rank":"common","zones":{"Emerald_Wilds":[11,14,"tabela Monsters.Roles"]}},{"id":"Finch_Green","name":"Verdilhão","hp":15,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[1,3,"tabela Monsters.Roles"]}},{"id":"Flamingo","name":"Flamingo","hp":49,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Howling_Sands":[20,24,"tabela Monsters.Roles"]}},{"id":"Fox","name":"Raposa","hp":38,"dmg":17,"dmgSource":"golpe do papel","rank":"common","zones":{"Emerald_Wilds":[5,8,"tabela Monsters.Roles"],"Whisperfrost_Frontiers":[50,54,"tabela Monsters.Roles"]}},{"id":"Frog_Blue","name":"Frog Blue","hp":15,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[1,3,"tabela Monsters.Roles"]}},{"id":"Frog_Green","name":"Sapo","hp":15,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[1,3,"tabela Monsters.Roles"]}},{"id":"Frog_Orange","name":"Frog Orange","hp":15,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Howling_Sands":[20,23,"tabela Monsters.Roles"]}},{"id":"Frostgill","name":"Brânquia-de-Gelo","hp":81,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Whisperfrost_Frontiers":[49,53,"tabela Monsters.Roles"]}},{"id":"Gecko","name":"Lagartixa","hp":25,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Howling_Sands":[20,23,"tabela Monsters.Roles"]}},{"id":"Goat","name":"Cabra","hp":81,"dmg":10,"dmgSource":"golpe do papel","rank":"common","zones":{"Emerald_Wilds":[3,6,"tabela Monsters.Roles"]}},{"id":"Goblin_Burner","name":"Goblin Incendiário","hp":160,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[12,16,"tabela Monsters.Roles"],"Howling_Sands":[35,40,"tabela Monsters.Roles"]}},{"id":"Goblin_Gobliterator_Phase1","name":"Goblin Gobliterator Phase1","hp":5000,"dmg":null,"dmgSource":null,"rank":"boss","zones":{"Devastated_Lands":[110,110,"chefe: topo da zona + 10"]}},{"id":"Goblin_Gobliterator_Phase2","name":"Goblin Gobliterator Phase2","hp":5000,"dmg":null,"dmgSource":null,"rank":"boss","zones":{"Devastated_Lands":[110,110,"chefe: topo da zona + 10"]}},{"id":"Goblin_Gobliterator_Phase3","name":"Goblin Gobliterator Phase3","hp":5000,"dmg":null,"dmgSource":null,"rank":"boss","zones":{"Devastated_Lands":[110,110,"chefe: topo da zona + 10"]}},{"id":"Goblin_Lobber","name":"Goblin Bombardeiro","hp":80,"dmg":18,"dmgSource":"golpe do papel","rank":"common","zones":{"Emerald_Wilds":[8,11,"tabela Monsters.Roles"],"Howling_Sands":[29,34,"tabela Monsters.Roles"]}},{"id":"Goblin_Miner","name":"Goblin Minerador","hp":140,"dmg":48,"dmgSource":"golpe do papel","rank":"common","zones":{"Emerald_Wilds":[11,15,"tabela Monsters.Roles"],"Howling_Sands":[34,39,"tabela Monsters.Roles"]}},{"id":"Goblin_Scrapper","name":"Goblin Sucateiro","hp":36,"dmg":16,"dmgSource":"golpe do papel","rank":"common","zones":{"Emerald_Wilds":[5,9,"tabela Monsters.Roles"],"Howling_Sands":[25,30,"tabela Monsters.Roles"],"Whisperfrost_Frontiers":[50,55,"tabela Monsters.Roles"]}},{"id":"Goblin_Thief","name":"Goblin Ladrão","hp":30,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[5,9,"tabela Monsters.Roles"]}},{"id":"Goblin_Turret","name":"Goblin Turret","hp":20,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[5,8,"tabela Monsters.Roles"]}},{"id":"Golem_Firesteel","name":"Golem de Aço Flamejante","hp":224,"dmg":10,"dmgSource":"golpe do papel","rank":"common","zones":{"Emerald_Wilds":[17,20,"tabela Monsters.Roles"],"Howling_Sands":[41,45,"tabela Monsters.Roles"],"Devastated_Lands":[96,100,"tabela Monsters.Roles"]}},{"id":"Hawk","name":"Falcão","hp":38,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[1,4,"tabela Monsters.Roles"],"Whisperfrost_Frontiers":[45,49,"tabela Monsters.Roles"]}},{"id":"Hedera","name":"Hedera","hp":226,"dmg":null,"dmgSource":null,"rank":"boss","zones":{"Howling_Sands":[55,55,"chefe: topo da zona + 10"]}},{"id":"Horse","name":"Cavalo","hp":124,"dmg":30,"dmgSource":"golpe do papel","rank":"common","zones":{"Emerald_Wilds":[4,7,"tabela Monsters.Roles"]}},{"id":"Horse_Skeleton","name":"Cavalo Esqueleto","hp":160,"dmg":30,"dmgSource":"golpe do papel","rank":"common","zones":{"Devastated_Lands":[81,85,"tabela Monsters.Roles"]}},{"id":"Hound_Bleached","name":"Cão Esqueleto","hp":126,"dmg":30,"dmgSource":"golpe do papel","rank":"common","zones":{"Devastated_Lands":[84,90,"tabela Monsters.Roles"]}},{"id":"Hyena","name":"Hiena","hp":103,"dmg":27,"dmgSource":"golpe do papel","rank":"common","zones":{"Howling_Sands":[31,36,"tabela Monsters.Roles"]}},{"id":"Jellyfish_Blue","name":"Água-Viva Azul","hp":38,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Howling_Sands":[21,24,"tabela Monsters.Roles"]}},{"id":"Jellyfish_Cyan","name":"Água-Viva Ciano","hp":38,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Howling_Sands":[21,24,"tabela Monsters.Roles"]}},{"id":"Jellyfish_Green","name":"Água-Viva Verde","hp":38,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Howling_Sands":[21,24,"tabela Monsters.Roles"]}},{"id":"Jellyfish_Man_Of_War","name":"Caravela-Portuguesa","hp":74,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Howling_Sands":[24,28,"tabela Monsters.Roles"]}},{"id":"Jellyfish_Red","name":"Água-Viva Vermelha","hp":38,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Howling_Sands":[21,24,"tabela Monsters.Roles"]}},{"id":"Jellyfish_Yellow","name":"Água-Viva Amarela","hp":38,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Howling_Sands":[21,24,"tabela Monsters.Roles"]}},{"id":"Larva_Silk","name":"Bicho-da-Seda","hp":25,"dmg":12,"dmgSource":"golpe do papel","rank":"common","zones":{"Emerald_Wilds":[4,7,"tabela Monsters.Roles"]}},{"id":"Larva_Void","name":"Larva do Vazio","hp":15,"dmg":8,"dmgSource":"golpe do papel","rank":"common","zones":{"Emerald_Wilds":[1,3,"tabela Monsters.Roles"],"Howling_Sands":[20,23,"tabela Monsters.Roles"],"Whisperfrost_Frontiers":[45,48,"tabela Monsters.Roles"]}},{"id":"Leopard_Snow","name":"Leopardo-das-Neves","hp":103,"dmg":36,"dmgSource":"golpe do papel","rank":"common","zones":{"Whisperfrost_Frontiers":[59,64,"tabela Monsters.Roles"]}},{"id":"Lizard_Sand","name":"Lagarto-das-Areias","hp":103,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Howling_Sands":[24,28,"tabela Monsters.Roles"]}},{"id":"Lobster","name":"Lagosta","hp":61,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[2,4,"tabela Monsters.Roles"]}},{"id":"Meerkat","name":"Suricato","hp":29,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Howling_Sands":[20,23,"tabela Monsters.Roles"]}},{"id":"Minnow","name":"Vairão","hp":15,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[1,3,"tabela Monsters.Roles"]}},{"id":"Molerat","name":"Ratoupeira","hp":61,"dmg":23,"dmgSource":"golpe do papel","rank":"common","zones":{"Emerald_Wilds":[6,9,"tabela Monsters.Roles"]}},{"id":"Moose_Bull","name":"Alce Macho","hp":124,"dmg":50,"dmgSource":"golpe do papel","rank":"common","zones":{"Whisperfrost_Frontiers":[50,54,"tabela Monsters.Roles"]}},{"id":"Mosshorn","name":"Chifre-de-Musgo","hp":124,"dmg":12,"dmgSource":"golpe do papel","rank":"common","zones":{"Emerald_Wilds":[5,8,"tabela Monsters.Roles"]}},{"id":"Mosshorn_Plain","name":"Chifre-de-Musgo Comum","hp":124,"dmg":12,"dmgSource":"golpe do papel","rank":"common","zones":{"Emerald_Wilds":[5,8,"tabela Monsters.Roles"]}},{"id":"Mouflon","name":"Muflão","hp":81,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Whisperfrost_Frontiers":[48,51,"tabela Monsters.Roles"]}},{"id":"Mouse","name":"Camundongo","hp":15,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[1,3,"tabela Monsters.Roles"],"Whisperfrost_Frontiers":[45,48,"tabela Monsters.Roles"]}},{"id":"Outlander_Berserker","name":"Outlander Berserker","hp":103,"dmg":27,"dmgSource":"golpe do papel","rank":"common","zones":{"Whisperfrost_Frontiers":[58,63,"tabela Monsters.Roles"]}},{"id":"Outlander_Hunter","name":"Outlander Caçador","hp":61,"dmg":23,"dmgSource":"golpe do papel","rank":"common","zones":{"Whisperfrost_Frontiers":[54,59,"tabela Monsters.Roles"]}},{"id":"Owl_Brown","name":"Coruja-do-Mato","hp":29,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[1,3,"tabela Monsters.Roles"],"Whisperfrost_Frontiers":[45,48,"tabela Monsters.Roles"]}},{"id":"Owl_Snow","name":"Coruja-das-Neves","hp":29,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Whisperfrost_Frontiers":[45,48,"tabela Monsters.Roles"]}},{"id":"Parrot","name":"Papagaio","hp":29,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Howling_Sands":[20,23,"tabela Monsters.Roles"]}},{"id":"Penguin","name":"Pinguim","hp":38,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Whisperfrost_Frontiers":[45,49,"tabela Monsters.Roles"]}},{"id":"Pig","name":"Porco","hp":38,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[1,4,"tabela Monsters.Roles"]}},{"id":"Pig_Undead","name":"Porco Zumbi","hp":103,"dmg":27,"dmgSource":"golpe do papel","rank":"common","zones":{"Devastated_Lands":[76,81,"tabela Monsters.Roles"]}},{"id":"Pig_Wild","name":"Porco Selvagem","hp":74,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[4,7,"tabela Monsters.Roles"],"Whisperfrost_Frontiers":[49,53,"tabela Monsters.Roles"]}},{"id":"Pigeon","name":"Pombo","hp":20,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[1,3,"tabela Monsters.Roles"]}},{"id":"Pike","name":"Peixe-Lúcio","hp":38,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[2,4,"tabela Monsters.Roles"],"Whisperfrost_Frontiers":[46,49,"tabela Monsters.Roles"]}},{"id":"Piranha","name":"Piranha","hp":38,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[2,5,"tabela Monsters.Roles"]}},{"id":"Piranha_Black","name":"Piranha-Preta","hp":45,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[3,6,"tabela Monsters.Roles"],"Howling_Sands":[23,26,"tabela Monsters.Roles"],"Whisperfrost_Frontiers":[48,51,"tabela Monsters.Roles"]}},{"id":"Pterodactyl","name":"Pterodáctilo","hp":60,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Devastated_Lands":[79,84,"tabela Monsters.Roles"]}},{"id":"Pufferfish","name":"Baiacu","hp":38,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[2,4,"tabela Monsters.Roles"],"Howling_Sands":[21,24,"tabela Monsters.Roles"]}},{"id":"Rabbit","name":"Coelho","hp":49,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[1,4,"tabela Monsters.Roles"],"Whisperfrost_Frontiers":[45,49,"tabela Monsters.Roles"]}},{"id":"Ram","name":"Carneiro","hp":124,"dmg":15,"dmgSource":"golpe do papel","rank":"common","zones":{"Howling_Sands":[24,28,"tabela Monsters.Roles"]}},{"id":"Raptor_Cave","name":"Raptor das Cavernas","hp":103,"dmg":27,"dmgSource":"golpe do papel","rank":"common","zones":{"Devastated_Lands":[85,91,"tabela Monsters.Roles"]}},{"id":"Rat","name":"Rato","hp":10,"dmg":9,"dmgSource":"golpe do papel","rank":"common","zones":{"Emerald_Wilds":[1,3,"tabela Monsters.Roles"],"Howling_Sands":[20,23,"tabela Monsters.Roles"],"Whisperfrost_Frontiers":[45,48,"tabela Monsters.Roles"],"Devastated_Lands":[70,73,"tabela Monsters.Roles"]}},{"id":"Raven","name":"Corvo","hp":49,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[1,4,"tabela Monsters.Roles"],"Whisperfrost_Frontiers":[45,49,"tabela Monsters.Roles"]}},{"id":"Rex_Cave","name":"Rex das Cavernas","hp":400,"dmg":68,"dmgSource":"golpe do papel","rank":"common","zones":{"Devastated_Lands":[96,100,"tabela Monsters.Roles"]}},{"id":"Salmon","name":"Salmão","hp":38,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Whisperfrost_Frontiers":[46,49,"tabela Monsters.Roles"]}},{"id":"Scarak_Fighter","name":"Soldado Scarak","hp":81,"dmg":5,"dmgSource":"ataque do papel","rank":"common","zones":{"Howling_Sands":[30,35,"tabela Monsters.Roles"]}},{"id":"Scarak_Louse","name":"Piolho de Scarak","hp":21,"dmg":5,"dmgSource":"ataque do papel","rank":"common","zones":{"Howling_Sands":[24,28,"tabela Monsters.Roles"]}},{"id":"Scarak_Seeker","name":"Patrulheiro Scarak","hp":61,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Howling_Sands":[28,33,"tabela Monsters.Roles"]}},{"id":"Scorpion","name":"Escorpião","hp":124,"dmg":35,"dmgSource":"golpe do papel","rank":"common","zones":{"Howling_Sands":[35,40,"tabela Monsters.Roles"]}},{"id":"Sheep","name":"Ovelha","hp":81,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[3,6,"tabela Monsters.Roles"]}},{"id":"Skeleton_Burnt_Alchemist","name":"Alquimista Esqueleto Queimado","hp":103,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Devastated_Lands":[85,91,"tabela Monsters.Roles"]}},{"id":"Skeleton_Burnt_Gunner","name":"Atirador Esqueleto Queimado","hp":81,"dmg":5.0,"dmgSource":"arma que ele empunha","rank":"common","zones":{"Devastated_Lands":[81,87,"tabela Monsters.Roles"]}},{"id":"Skeleton_Burnt_Lancer","name":"Lanceiro Esqueleto Queimado","hp":103,"dmg":20.0,"dmgSource":"arma que ele empunha","rank":"common","zones":{"Devastated_Lands":[85,91,"tabela Monsters.Roles"]}},{"id":"Skeleton_Burnt_Praetorian","name":"Esqueleto Pretoriano Queimado","hp":226,"dmg":195.0,"dmgSource":"arma que ele empunha","rank":"common","zones":{"Emerald_Wilds":[16,20,"tabela Monsters.Roles"],"Devastated_Lands":[94,100,"tabela Monsters.Roles"]}},{"id":"Skeleton_Burnt_Soldier","name":"Soldado Esqueleto Queimado","hp":124,"dmg":9.0,"dmgSource":"arma que ele empunha","rank":"common","zones":{"Devastated_Lands":[87,93,"tabela Monsters.Roles"]}},{"id":"Skeleton_Elite","name":"Guardião Ressurgido","hp":350,"dmg":195.0,"dmgSource":"arma que ele empunha","rank":"elite","zones":{"Emerald_Wilds":[20,20,"elite: topo da zona"]}},{"id":"Skeleton_Elite_Phase_2","name":"Skeleton Elite Phase 2","hp":350,"dmg":195.0,"dmgSource":"arma que ele empunha","rank":"elite","zones":{"Emerald_Wilds":[20,20,"elite: topo da zona"]}},{"id":"Skeleton_Fighter","name":"Lutador Esqueleto","hp":70,"dmg":16,"dmgSource":"golpe do papel","rank":"common","zones":{"Emerald_Wilds":[7,11,"tabela Monsters.Roles"],"Whisperfrost_Frontiers":[53,58,"tabela Monsters.Roles"]}},{"id":"Skeleton_Frost_Fighter","name":"Lutador Esqueleto Congelado","hp":74,"dmg":19.0,"dmgSource":"arma que ele empunha","rank":"common","zones":{"Whisperfrost_Frontiers":[55,60,"tabela Monsters.Roles"]}},{"id":"Skeleton_Frost_Knight","name":"Cavaleiro Esqueleto Congelado","hp":74,"dmg":5,"dmgSource":"ataque do papel","rank":"common","zones":{"Whisperfrost_Frontiers":[60,65,"tabela Monsters.Roles"]}},{"id":"Skeleton_Frost_Mage","name":"Mago Esqueleto Congelado","hp":61,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Whisperfrost_Frontiers":[55,60,"tabela Monsters.Roles"]}},{"id":"Skeleton_Frost_Ranger","name":"Patrulheiro Esqueleto Congelado","hp":61,"dmg":14.0,"dmgSource":"arma que ele empunha","rank":"common","zones":{"Whisperfrost_Frontiers":[54,59,"tabela Monsters.Roles"]}},{"id":"Skeleton_Frost_Soldier","name":"Soldado Esqueleto Congelado","hp":74,"dmg":19.0,"dmgSource":"arma que ele empunha","rank":"common","zones":{"Whisperfrost_Frontiers":[58,63,"tabela Monsters.Roles"]}},{"id":"Skeleton_Incandescent_Footman","name":"Lacaio Esqueleto Incandescente","hp":103,"dmg":14.0,"dmgSource":"arma que ele empunha","rank":"common","zones":{"Devastated_Lands":[87,93,"tabela Monsters.Roles"]}},{"id":"Skeleton_Incandescent_Head","name":"Cabeça de Esqueleto Incandescente","hp":81,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Devastated_Lands":[79,85,"tabela Monsters.Roles"]}},{"id":"Skeleton_Incandescent_Mage","name":"Mago Esqueleto Incandescente","hp":103,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Devastated_Lands":[87,93,"tabela Monsters.Roles"]}},{"id":"Skeleton_Mage","name":"Mago Esqueleto","hp":49,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[8,11,"tabela Monsters.Roles"]}},{"id":"Skeleton_Sand_Assassin","name":"Assassino Esqueleto das Areias","hp":61,"dmg":5.0,"dmgSource":"arma que ele empunha","rank":"common","zones":{"Howling_Sands":[30,35,"tabela Monsters.Roles"]}},{"id":"Skeleton_Sand_Guard","name":"Guarda Esqueleto das Areias","hp":61,"dmg":9.0,"dmgSource":"arma que ele empunha","rank":"common","zones":{"Howling_Sands":[30,35,"tabela Monsters.Roles"]}},{"id":"Skeleton_Sand_Mage","name":"Mago Esqueleto das Areias","hp":49,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Howling_Sands":[30,35,"tabela Monsters.Roles"]}},{"id":"Skeleton_Scout","name":"Escoteiro Esqueleto","hp":61,"dmg":1.0,"dmgSource":"arma que ele empunha","rank":"common","zones":{"Whisperfrost_Frontiers":[51,56,"tabela Monsters.Roles"]}},{"id":"Skeleton_Soldier","name":"Soldado Esqueleto","hp":100,"dmg":20,"dmgSource":"golpe do papel","rank":"common","zones":{"Emerald_Wilds":[10,13,"tabela Monsters.Roles"]}},{"id":"Skrill","name":"Skrill","hp":30,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Howling_Sands":[20,24,"tabela Monsters.Roles"]}},{"id":"Slug_Magma","name":"Lesma Gigante de Magma","hp":103,"dmg":5,"dmgSource":"ataque do papel","rank":"common","zones":{"Devastated_Lands":[79,84,"tabela Monsters.Roles"]}},{"id":"Snail_Frost","name":"Caracol de Gelo","hp":61,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Whisperfrost_Frontiers":[48,51,"tabela Monsters.Roles"]}},{"id":"Snail_Magma","name":"Caracol de Magma","hp":61,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[3,6,"tabela Monsters.Roles"],"Howling_Sands":[23,26,"tabela Monsters.Roles"],"Devastated_Lands":[73,78,"tabela Monsters.Roles"]}},{"id":"Snake_Cobra","name":"Cobra","hp":74,"dmg":29,"dmgSource":"golpe do papel","rank":"common","zones":{"Howling_Sands":[29,33,"tabela Monsters.Roles"],"Whisperfrost_Frontiers":[54,58,"tabela Monsters.Roles"]}},{"id":"Snake_Marsh","name":"Cobra do Pântano","hp":36,"dmg":14,"dmgSource":"golpe do papel","rank":"common","zones":{"Emerald_Wilds":[5,8,"tabela Monsters.Roles"]}},{"id":"Snake_Rattle","name":"Cascavel","hp":61,"dmg":23,"dmgSource":"golpe do papel","rank":"common","zones":{"Howling_Sands":[26,30,"tabela Monsters.Roles"]}},{"id":"Snapdragon","name":"Planta Carnívora","hp":103,"dmg":27,"dmgSource":"golpe do papel","rank":"common","zones":{"Devastated_Lands":[87,93,"tabela Monsters.Roles"]}},{"id":"Snapjaw","name":"Quebra-Mandíbula","hp":81,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Whisperfrost_Frontiers":[51,55,"tabela Monsters.Roles"]}},{"id":"Spark_Living","name":"Faísca Viva","hp":61,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[4,7,"tabela Monsters.Roles"],"Howling_Sands":[24,28,"tabela Monsters.Roles"],"Devastated_Lands":[75,79,"tabela Monsters.Roles"]}},{"id":"Sparrow","name":"Pardal","hp":15,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[1,3,"tabela Monsters.Roles"]}},{"id":"Spider","name":"Aranha","hp":60,"dmg":23,"dmgSource":"golpe do papel","rank":"common","zones":{"Emerald_Wilds":[7,10,"tabela Monsters.Roles"]}},{"id":"Spider_Cave","name":"Aranha das Cavernas","hp":120,"dmg":22,"dmgSource":"golpe do papel","rank":"common","zones":{"Emerald_Wilds":[13,17,"tabela Monsters.Roles"],"Whisperfrost_Frontiers":[61,66,"tabela Monsters.Roles"]}},{"id":"Spirit_Frost","name":"Espírito de Gelo","hp":81,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Whisperfrost_Frontiers":[59,64,"tabela Monsters.Roles"]}},{"id":"Spirit_Root","name":"Espírito da Raiz","hp":49,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[9,12,"tabela Monsters.Roles"]}},{"id":"Spirit_Thunder","name":"Espírito do Trovão","hp":249,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Howling_Sands":[40,45,"tabela Monsters.Roles"]}},{"id":"Squirrel","name":"Esquilo","hp":15,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[1,3,"tabela Monsters.Roles"],"Whisperfrost_Frontiers":[45,48,"tabela Monsters.Roles"]}},{"id":"Tang_Blue","name":"Cirurgião-Patela","hp":20,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[1,3,"tabela Monsters.Roles"],"Howling_Sands":[20,23,"tabela Monsters.Roles"]}},{"id":"Tang_Chevron","name":"Cirurgião-Havaiano","hp":20,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[1,3,"tabela Monsters.Roles"]}},{"id":"Tang_Lemon_Peel","name":"Peixe-Cirurgião-Mímico","hp":20,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[1,3,"tabela Monsters.Roles"]}},{"id":"Tang_Sailfin","name":"Peixe-Cirurgião-Veleiro","hp":20,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[1,3,"tabela Monsters.Roles"]}},{"id":"Tetrabird","name":"Tetraz-Grande","hp":38,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[1,4,"tabela Monsters.Roles"]}},{"id":"Tiger_Sabertooth","name":"Tigre-Dente-de-Sabre","hp":124,"dmg":46,"dmgSource":"golpe do papel","rank":"common","zones":{"Howling_Sands":[34,39,"tabela Monsters.Roles"]}},{"id":"Toad_Rhino","name":"Sapo-Rinoceronte","hp":124,"dmg":35,"dmgSource":"golpe do papel","rank":"common","zones":{"Devastated_Lands":[87,93,"tabela Monsters.Roles"]}},{"id":"Toad_Rhino_Magma","name":"Sapo-Rinoceronte de Magma","hp":124,"dmg":35,"dmgSource":"golpe do papel","rank":"common","zones":{"Emerald_Wilds":[12,16,"tabela Monsters.Roles"],"Howling_Sands":[35,40,"tabela Monsters.Roles"],"Devastated_Lands":[88,94,"tabela Monsters.Roles"]}},{"id":"Tortoise","name":"Tartaruga","hp":103,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Howling_Sands":[23,26,"tabela Monsters.Roles"]}},{"id":"Trillodon","name":"Trilodonte","hp":145,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Devastated_Lands":[76,82,"tabela Monsters.Roles"]}},{"id":"Trilobite","name":"Trilobita","hp":81,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Whisperfrost_Frontiers":[50,54,"tabela Monsters.Roles"]}},{"id":"Trilobite_Black","name":"Trilobita Preta","hp":81,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Howling_Sands":[25,29,"tabela Monsters.Roles"]}},{"id":"Trork_Warrior","name":"Trork Guerreiro","hp":61,"dmg":23,"dmgSource":"golpe do papel","rank":"common","zones":{"Emerald_Wilds":[7,11,"tabela Monsters.Roles"]}},{"id":"Trout_Rainbow","name":"Truta-Arco-Íris","hp":29,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[1,3,"tabela Monsters.Roles"]}},{"id":"Turkey","name":"Peru","hp":38,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[1,4,"tabela Monsters.Roles"]}},{"id":"Void_Spectre","name":"Void Spectre","hp":30,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[9,12,"tabela Monsters.Roles"],"Howling_Sands":[30,35,"tabela Monsters.Roles"],"Whisperfrost_Frontiers":[55,60,"tabela Monsters.Roles"]}},{"id":"Vulture","name":"Abutre","hp":61,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Howling_Sands":[26,30,"tabela Monsters.Roles"]}},{"id":"Warthog","name":"Porco-do-Mato","hp":103,"dmg":10,"dmgSource":"golpe do papel","rank":"common","zones":{"Howling_Sands":[24,28,"tabela Monsters.Roles"]}},{"id":"Wolf_Black","name":"Lobo Negro","hp":103,"dmg":27,"dmgSource":"golpe do papel","rank":"common","zones":{"Emerald_Wilds":[9,12,"tabela Monsters.Roles"]}},{"id":"Wolf_White","name":"Lobo Branco","hp":103,"dmg":27,"dmgSource":"golpe do papel","rank":"common","zones":{"Whisperfrost_Frontiers":[56,61,"tabela Monsters.Roles"]}},{"id":"Woodpecker","name":"Pica-Pau","hp":15,"dmg":null,"dmgSource":null,"rank":"common","zones":{"Emerald_Wilds":[1,3,"tabela Monsters.Roles"],"Whisperfrost_Frontiers":[45,48,"tabela Monsters.Roles"]}},{"id":"Wraith","name":"Ceifador","hp":193,"dmg":40,"dmgSource":"golpe do papel","rank":"common","zones":{"Devastated_Lands":[93,99,"tabela Monsters.Roles"]}},{"id":"Zombie","name":"Zumbi","hp":90,"dmg":18,"dmgSource":"golpe do papel","rank":"common","zones":{"Devastated_Lands":[79,85,"tabela Monsters.Roles"]}},{"id":"Zombie_Burnt","name":"Zumbi Queimado","hp":126,"dmg":30,"dmgSource":"golpe do papel","rank":"common","zones":{"Devastated_Lands":[84,90,"tabela Monsters.Roles"]}}],"weapons":{"Sword":{"name":"Espada","time":0.42,"kind":"phys","hits":[7.5,10.0,14.0,18.6,22.8,27.3,37.8,58.5,93.8]},"Longsword":{"name":"Espada longa","time":0.52,"kind":"phys","hits":[12.8,16.5,21.6,28.8,36.3,48.0,70.0,102.0,148.9]},"Club":{"name":"Clava","time":0.6,"kind":"phys","hits":[4.0,14.3,20.1,26.6,32.4,39.0,54.0,83.9,134.0]},"Mace":{"name":"Maça","time":1.0,"kind":"phys","hits":[19.0,31.7,41.5,55.4,69.8,92.2,134.4,196.0,285.8]},"Battleaxe":{"name":"Machado de batalha","time":0.91,"kind":"phys","hits":[22.4,30.5,37.8,50.6,63.5,84.1,122.6,178.1,260.8]},"Daggers":{"name":"Adagas","time":0.2,"kind":"phys","hits":[11.9,14.8,18.3,19.2,20.4,21.6,22.8,24.3,25.5]},"Shortbow":{"name":"Arco","time":1.2,"kind":"proj","hits":[12.0,82.5,97.4,102.4,107.5,113.1,118.4,155.2,196.7]},"Crossbow":{"name":"Besta","time":0.8,"kind":"proj","hits":[45.0,56.5,66.6,70.0,80.1,84.5,88.7,106.3,134.8]},"Staff":{"name":"Cajado","time":1.17,"kind":"magic","hits":[48,60,75,90,102,114,144,210,306]},"Wand":{"name":"Varinha","time":0.52,"kind":"magic","hits":[21,27,33,40,45,51,64,93,136]},"Spellbook":{"name":"Grimório","time":1.17,"kind":"magic","hits":[48,60,75,90,102,114,144,210,306]}},"materials":["Crude","Copper","Iron","Thorium","Cobalt","Adamantite","Mithril","Onyxium","Prisma"]};
+
+// ---- As regras, com a fonte de cada número -------------------------------------------------------------------------
+// As regras do Vires, num bloco JSON entre os marcadores: o CalculatorSyncTest (no build do Vires) compara cada número
+// com o código (StatTable.neutral, ClassCatalog.defaults, MonsterSettings.DEFAULTS, ZonePenaltySettings.DEFAULTS,
+// LowerLevelBonus.DEFAULTS, AttributeLimits.factoryDefaults e AuraSettings.DEFAULTS: as Auras do Mestre, #593, com o
+// tempo delas em auraTime: a duração base, os segundos por grau acima, a recarga e o grau que as abre; e o custo de mana
+// do lançamento em auraManaCost, #604). Uma mudança no código sem a mesma mudança aqui reprova o build.
+// VIRES:INICIO
+const VIRES = {
+  "neutral": {
+    "F": { "phys": 0.5, "hp": 2, "pdef": 0.03, "stamina": 0.1 },
+    "I": { "magic": 0.3, "mana": 1, "hp": 1.5 },
+    "D": { "crit": 0.1, "proj": 0.5, "stamina": 0.3, "hp": 1.5 }
+  },
+  "classes": {
+    "warrior": { "F": { "hp": 1, "phys": 0.3, "ls": 0.0175 }, "D": { "critdmg": 0.2 } },
+    "guardian": { "F": { "hp": 1, "pdef": 0.2 }, "I": { "mdef": 0.2 } },
+    "mage": { "I": { "magic": 0.4 } },
+    "cleric": { "I": { "mdef": 0.3, "hpregen": 0.001, "mana": 1 }, "F": { "hp": 1.5 } },
+    "archer": { "D": { "proj": 0.2, "critdmg": 0.1 }, "I": { "slow": 0.03 } },
+    "rogue": { "F": { "light": 0.6, "critdmg": 0.5 }, "D": { "crit": 0.1 } }
+  },
+  "ascension": {
+    "warrior": { "phys": 4, "charged": 5 },
+    "guardian": { "hp": 40, "def": 3 },
+    "mage": { "magic": 4, "mana": 25 },
+    "cleric": { "hpregen": 0.5, "mend": 1 },
+    "archer": { "proj": 4, "critdmg": 5 },
+    "rogue": { "crit": 1.5 }
+  },
+  "monster": { "hp": 4, "dmg": 4, "def": 0.3, "maxDef": 80, "elite": [1.5, 1.5], "boss": [2, 1] },
+  "zoneDifficulty": {
+    "Emerald_Wilds": [1, 4.575], "Howling_Sands": [2.5, 5.35], "Whisperfrost_Frontiers": [3.5, 6.1],
+    "Devastated_Lands": [5, 6.675]
+  },
+  "eliteDifficulty": {
+    "Emerald_Wilds": [1, 4.575], "Howling_Sands": [1.65, 5.35], "Whisperfrost_Frontiers": [2.7, 6.1],
+    "Devastated_Lands": [4.95, 6.675]
+  },
+  "zonePenalty": {
+    "Howling_Sands": [20, 10], "Whisperfrost_Frontiers": [20, 10], "Devastated_Lands": [20, 10]
+  },
+  "roleBonuses": {
+    "Dungeon_Feastmaster_Boss": [1.5, 1.5], "Goblin_Gobliterator_Phase1": [1.5, 1.5],
+    "Goblin_Gobliterator_Phase1_HM": [1.5, 1.5], "Goblin_Gobliterator_Phase2": [1.5, 1.5],
+    "Goblin_Gobliterator_Phase2_HM": [1.5, 1.5], "Goblin_Gobliterator_Phase3": [1.5, 1.5],
+    "Goblin_Gobliterator_Phase3_HM": [1.5, 1.5]
+  },
+  "zonePenaltyInInstances": false,
+  "lowerLevelBonus": [5, 100],
+  "lifeStealCap": 50,
+  "auras": {
+    "ice": { "hp": 15, "def": 8, "stamina": 25 },
+    "fire": { "hp": 8, "def": 4, "stamina": 12, "attack": 1.12 },
+    "lightning": { "stamina": 25, "mana": 25, "attack": 1.25 }
+  },
+  "auraTime": [40, 5, 150, 2],
+  "auraManaCost": 40
+};
+// VIRES:FIM
+// Os status: a tabela de hoje (a do VIRES, acima) e a de antes da #454, para comparar.
+const STAT = { F: 'Força', I: 'Inteligência', D: 'Destreza' };
+const TABLES = {
+  new: { neutral: VIRES.neutral, classes: VIRES.classes },
+  old: {
+    neutral: { F: { phys: .5, hp: 4, pdef: .3 }, I: { magic: .5, mana: 5 }, D: { crit: .1, proj: .5 } },
+    classes: {
+      warrior: { F: { phys: .3, charged: .3, ls: .04 }, D: { critdmg: .2 } },
+      guardian: { F: { hp: 4, pdef: .2 }, I: { mdef: .2 } },
+      mage: { I: { magic: .4 } },
+      cleric: { I: { mdef: .3, ls: .08, mana: 2 }, F: { hp: 3 } },
+      archer: { D: { proj: .4, critdmg: .1 } },
+      rogue: { D: { crit: .1, light: .3 } },
+    },
+  },
+};
+// A ascensão (§5.9): a linha da classe ×(1 + 0,1 por grau), o bônus fixo por grau e os pontos extras.
+const ASCENSION = VIRES.ascension;
+const GRADE_POINTS = [0, 5, 15, 30, 50];
+const GRADE_OPENS = [15, 35, 60, 85];
+const CLASSES = [
+  { id: '', name: 'Sem classe', main: null, weapons: null },
+  { id: 'warrior', name: 'Guerreiro', main: 'F', support: 'D', weapons: ['Longsword', 'Mace', 'Battleaxe'] },
+  { id: 'guardian', name: 'Guardião', main: 'F', support: 'I', weapons: ['Sword', 'Club'] },
+  { id: 'mage', name: 'Mago', main: 'I', support: 'D', weapons: ['Staff', 'Spellbook'] },
+  { id: 'cleric', name: 'Clérigo', main: 'I', support: 'F', weapons: ['Staff', 'Wand'] },
+  { id: 'archer', name: 'Arqueiro', main: 'D', support: 'F', weapons: ['Shortbow', 'Crossbow'] },
+  { id: 'rogue', name: 'Ladino', main: 'D', support: 'F', weapons: ['Daggers'] },
+];
+const MAT_NAME = { Crude: 'Rústico', Copper: 'Cobre', Iron: 'Ferro', Thorium: 'Tório', Cobalt: 'Cobalto',
+  Adamantite: 'Adamantita', Mithril: 'Mitril', Onyxium: 'Ônix', Prisma: 'Prisma' };
+// O Incus (#117, §2.2 e §2.3): o nível mínimo, o tier, o teto do aprimoramento, os encaixes e a raridade máxima.
+const MIN_LEVEL = { Crude: 1, Copper: 5, Iron: 15, Thorium: 30, Cobalt: 40, Adamantite: 50, Mithril: 60, Onyxium: 70, Prisma: 80 };
+const TIER = { Copper: 4, Iron: 4, Thorium: 3, Cobalt: 3, Adamantite: 2, Mithril: 2, Onyxium: 1, Prisma: 1 };
+const TIER_MAX = { 1: 10, 2: 7, 3: 5, 4: 3 };
+const TIER_SLOTS = { 1: 4, 2: 3, 3: 2, 4: 1 };
+const TIER_RARITY = { 1: 3, 2: 2, 3: 1, 4: 0 };
+const RARITIES = ['Verde', 'Azul', 'Roxa', 'Laranja'];
+const ENH = {
+  weapon: [4, 8, 12, 16, 20, 36, 52, 68, 84, 100],
+  armor: [1, 2, 3, 4, 5, 7, 9, 11, 13, 15],
+  chance: [100, 100, 100, 80, 65, 50, 40, 30, 20, 10],
+  critical: [0, 0, 0, 0, 0, 10, 15, 20, 25, 30],
+  cores: [1, 1, 1, 1, 2, 2, 2, 3, 3, 3],
+};
+// As armaduras: o conjunto de quatro peças da escada do Incus (vida, resistência física), dividido pelas peças na
+// proporção do ferro do jogo (cabeça 9, peito 17, mãos 7, pernas 13 de vida; 5, 9, 4, 7% de resistência).
+const ARMOR_SET = { Copper: [25, .18], Iron: [46, .25], Thorium: [76, .35], Cobalt: [91, .42], Adamantite: [121, .52],
+  Mithril: [136, .59], Onyxium: [166, .69], Prisma: [181, .76] };
+const PIECES = [
+  { id: 'head', name: 'Cabeça', hp: 9 / 46, res: .2, cat: 'head' },
+  { id: 'chest', name: 'Peito', hp: 17 / 46, res: .36, cat: 'chest' },
+  { id: 'hands', name: 'Mãos', hp: 7 / 46, res: .16, cat: 'hands' },
+  { id: 'legs', name: 'Pernas', hp: 13 / 46, res: .28, cat: 'legs' },
+];
+// As Gemas: DefaultSocketCatalog do Incus (verde, azul, roxa, laranja). "fx" é o atributo do Vires que a conta usa.
+const GEMS = [
+  { id: 'Fury', name: 'Fúria', where: 'weapon', fx: [['damage', [4, 7, 11, 16]]] },
+  { id: 'Berserker', name: 'Berserker', where: 'weapon', fx: [['damage', [7, 12, 18, 25]], ['hp', [-5, -8, -12, -15]]] },
+  { id: 'LuckyStrike', name: 'Golpe de Sorte', where: 'weapon', fx: [['crit', [3, 5, 8, 12]]] },
+  { id: 'TrueStrike', name: 'Golpe Certeiro', where: 'weapon', fx: [['critdmg', [10, 20, 35, 50]]] },
+  { id: 'Blood', name: 'Sangue', where: 'weapon', fx: [['ls', [2, 3, 5, 7]]] },
+  { id: 'Hunter', name: 'Caçador', where: 'bow', fx: [['proj', [6, 10, 16, 24]]] },
+  { id: 'Duelist', name: 'Duelista', where: 'light', fx: [['light', [5, 9, 14, 20]]] },
+  { id: 'Executioner', name: 'Carrasco', where: 'heavy', fx: [['charged', [8, 14, 22, 32]]] },
+  { id: 'Ember', name: 'Brasa', where: 'weapon', fx: [['burn', [8, 12, 16, 20]]] },
+  { id: 'Venom', name: 'Veneno', where: 'weapon', fx: [['poison', [8, 12, 16, 20]]] },
+  { id: 'Winter', name: 'Inverno', where: 'weapon', fx: [['slow', [8, 12, 16, 20]]] },
+  { id: 'Temper', name: 'Têmpera', where: 'any', fx: [['durability', [10, 20, 35, 50]]] },
+  { id: 'Vitality', name: 'Vitalidade', where: 'armor', fx: [['hp', [8, 15, 25, 40]]] },
+  { id: 'Breath', name: 'Fôlego', where: 'armor', fx: [['stamina', [5, 9, 14, 20]]] },
+  { id: 'Mind', name: 'Mente', where: 'armor', fx: [['mana', [8, 15, 25, 40]]] },
+  { id: 'Bulwark', name: 'Muralha', where: 'armor', fx: [['def', [2, 3, 5, 7]]] },
+  { id: 'Bastion', name: 'Bastião', where: 'chest', fx: [['def', [3, 5, 8, 11]]] },
+  { id: 'Thorn', name: 'Espinho', where: 'armor', fx: [['thorns', [3, 5, 8, 12]]] },
+  { id: 'Salamander', name: 'Salamandra', where: 'armor', fx: [['fireres', [10, 18, 28, 40]]] },
+  { id: 'Antidote', name: 'Antídoto', where: 'armor', fx: [['poisonres', [10, 18, 28, 40]]] },
+  { id: 'Thaw', name: 'Degelo', where: 'armor', fx: [['iceres', [10, 18, 28, 40]]] },
+  { id: 'Feather', name: 'Pluma', where: 'legs', fx: [['fallres', [20, 35, 50, 70]]] },
+  { id: 'Diver', name: 'Mergulhador', where: 'head', fx: [['oxygen', [20, 40, 70, 100]]] },
+  { id: 'Impetus', name: 'Ímpeto', where: 'ring', fx: [['damage', [1, 2, 3, 4]]] },
+  { id: 'Fortune', name: 'Fortuna', where: 'ring', fx: [['crit', [.5, 1, 1.5, 2]]] },
+  { id: 'Slayer', name: 'Matador', where: 'ring', fx: [['critdmg', [5, 10, 15, 20]]] },
+  { id: 'Leech', name: 'Sanguessuga', where: 'ring', fx: [['ls', [.5, 1, 1.5, 2]]] },
+  { id: 'Heart', name: 'Coração', where: 'amulet', fx: [['hp', [3, 6, 10, 15]]] },
+  { id: 'Spirit', name: 'Espírito', where: 'amulet', fx: [['mana', [3, 6, 10, 15]]] },
+  { id: 'Wind', name: 'Vento', where: 'amulet', fx: [['stamina', [.5, 1, 1.5, 2]]] },
+  { id: 'Aegis', name: 'Égide', where: 'amulet', fx: [['def', [1, 2, 3, 4]]] },
+];
+// Os acessórios do Ornamenta (AccessoryValues.DEFAULT): 7 materiais, do ferro ao prisma, pela escada de cada atributo
+// (o valor do ferro e o degrau), com o salto do grau valendo dois degraus (ferro 0, tório 2, cobalto 3, adamantita 5,
+// mitril 6, ônix 8, prisma 9).
+const ACC_TIERS = ['Iron', 'Thorium', 'Cobalt', 'Adamantite', 'Mithril', 'Onyxium', 'Prisma'];
+const ACC_STEPS = [0, 2, 3, 5, 6, 8, 9];
+const ladder = (iron, step) => ACC_STEPS.map(s => +(iron + step * s).toFixed(4));
+const ACCESSORIES = {
+  ring: [
+    { id: 'combat', name: 'Anel de combate', fx: [['damage', ladder(2, 1)], ['crit', ladder(1, .5)]] },
+    { id: 'precision', name: 'Anel de precisão', fx: [['critcap', ladder(2, 1)]] },
+  ],
+  amulet: [
+    { id: 'vital', name: 'Amuleto vital', fx: [['hp', ladder(5, 5)], ['mana', ladder(5, 5)]] },
+    { id: 'agility', name: 'Amuleto da agilidade', fx: [['stamina', ladder(1, .5)]] },
+    { id: 'block', name: 'Amuleto do bloqueio', fx: [['def', ladder(2, 1)]] },
+    { id: 'vampire', name: 'Amuleto vampírico', fx: [['ls', ladder(2, 1)]] },
+  ],
+};
+// O vampirismo proposto ao Ornamenta (#42) e ao Incus (#131) na #499 (design §5.23, "O vampirismo"), num botão de
+// ligar enquanto não entra nos mods: o amuleto vampírico em 0,25% no ferro e +0,125% por degrau; a Blood e a Leech.
+// As Auras do Mestre das Classes (#593; design §5.24, 4), do bloco VIRES: % da vida, do vigor e da mana, pontos de
+// defesa e o fator do ataque, que multiplica o golpe inteiro.
+const AURA_NAMES = { ice: 'Gelo', fire: 'Fogo', lightning: 'Raio' };
+const AURAS = Object.fromEntries(Object.entries(VIRES.auras).map(([id, a]) =>
+  [id, Object.assign({ name: AURA_NAMES[id], attack: 1 }, a)]));
+const [AURA_BASE, AURA_PER_GRADE, AURA_COOLDOWN, AURA_GRADE] = VIRES.auraTime;
+// O custo de mana do lançamento (#604; proposto, 40, a aprovar pelo dono), o mesmo para as três.
+const AURA_MANA = VIRES.auraManaCost;
+const LS_PROPOSAL = { amulet: ladder(.25, .125), Blood: [.45, .7, 1.15, 1.6], Leech: [.15, .25, .4, .55] };
+// Os monstros (MonsterSettings.DEFAULTS, desde a #454): +4% de vida por nível (eram 8%) e a dificuldade de cada zona
+// (dano ×, vida ×).
+const MONSTER = Object.assign({ hpOld: 8 }, VIRES.monster);
+// A penalidade de quem está numa zona acima do nível dele (ZonePenaltySettings.DEFAULTS; a #499, mais branda na #559):
+// cada zona pulada (o jogador abaixo do nível mínimo dela, e o monstro nela ou acima) tira 20% do golpe dele, e as zonas
+// se multiplicam (×0,8, ×0,64, ×0,512); e tira 10 pontos da defesa, sem passar de zero.
+const ZONE_PENALTY = VIRES.zonePenalty;
+// Dentro de uma instância, a penalidade não vale de fábrica (ZonePenaltySettings.instances(), #580: "dungeons
+// instanciadas não têm a penalidade de zonas").
+const PENALTY_IN_INSTANCES = VIRES.zonePenaltyInInstances;
+// O golpe num monstro abaixo do nível do personagem (LowerLevelBonus.DEFAULTS; a opção D, #547): +5% por nível de
+// diferença, até +100%. O monstro do nível dele ou acima não muda.
+const LOWER_LEVEL_BONUS = VIRES.lowerLevelBonus;
+// A dificuldade é a da referência pelos mais fracos (decisão do dono de 27/11/2026, design §5.23): no nível de entrada
+// da zona, o Clérigo de cajado mata o de menor vida em 10 orbes, e a referência aguenta 8 golpes do de menor ataque. A
+// elite e o chefe têm a mesma dos comuns (#578; a da elite pode ser outra no config.json), e o tipo soma +50% e +100%.
+// A de antes (a curva pelo mais forte, até a #522), para comparar.
+const OLD_DIFFICULTY = { Emerald_Wilds: [1.4, 1.4], Howling_Sands: [2.8, 1.45], Whisperfrost_Frontiers: [4.85, 3.1],
+  Devastated_Lands: [2.7, 1.55] };
+const ZONE_DIFFICULTY = VIRES.zoneDifficulty;
+const ELITE_DIFFICULTY = VIRES.eliteDifficulty;
+// A da elite e do chefe até a versão 38 do config.json (a vida de antes da #535 e o dano de antes da #543), para
+// comparar: a #578 os passou à dos comuns.
+const OLD_ELITE_DIFFICULTY = { Emerald_Wilds: [1, 11.15], Howling_Sands: [1.65, 12.7], Whisperfrost_Frontiers: [2.7, 14.2],
+  Devastated_Lands: [4.95, 15.35] };
+// As armas de antes da #454: o orbe ÷3, o arco (menos o rústico) e a besta ÷2,5, e o ônix e o prisma das famílias com
+// o fator de cada uma (desde a #454, todas sobem ×1,46, o salto da espada longa).
+const OLD_WEAPONS = {
+  Longsword: [8, 11, 16, 23, 33, 48, 70, 102, 148.9], Club: [4, 12, 17, 24, 36, 52, 75, 108, 156],
+  Mace: [19, 23, 29, 36, 36, 45, 56, 70, 86.7], Battleaxe: [11, 29, 36, 46, 46, 58, 73, 92, 115.6],
+  Daggers: [3, 5, 6, 8, 8, 9, 12, 16, 21.3], Sword: [6, 8, 10, 12, 12, 14, 18, 23, 29.8],
+  Shortbow: [12, 15, 19, 23, 23, 29, 37, 47, 60.2], Crossbow: [8.2, 10.3, 13, 15.7, 17.8, 19.9, 25.3, 32.4, 41.3],
+  Staff: [16, 20, 25, 30, 34, 38, 48, 60, 75], Wand: [16, 20, 25, 30, 34, 38, 48, 60, 75],
+  Spellbook: [16, 20, 25, 30, 34, 38, 48, 60, 75],
+};
+const SWORD_TIME = .42;
+const FOE_TIME = 1.2; // um golpe do monstro a cada 1,2 s: uma suposição do modelo, não um número do jogo
+const ATTR_NAME = { hp: 'Vida máxima', mana: 'Mana máxima', stamina: 'Vigor máximo', phys: 'Dano físico',
+  magic: 'Dano mágico', proj: 'Dano de projétil', light: 'Dano do golpe leve', charged: 'Dano do golpe carregado',
+  damage: 'Dano (universal)', crit: 'Chance de crítico', critdmg: 'Dano crítico', ls: 'Vampirismo',
+  pdef: 'Defesa física', mdef: 'Defesa mágica', hpregen: 'Regeneração de vida (% da vida máx./s)',
+  mend: 'Cura do golpe no grupo (% a mais)', def: 'Defesa (universal)', thorns: 'Espinhos', burn: 'Chance de queimar',
+  poison: 'Chance de envenenar', slow: 'Chance de deixar lento', fireres: 'Resistência ao fogo',
+  poisonres: 'Resistência ao veneno', iceres: 'Resistência ao gelo', fallres: 'Resistência à queda',
+  oxygen: 'Oxigênio', durability: 'Durabilidade máxima', critcap: 'Teto do crítico' };
+const FLAT = new Set(['hp', 'mana', 'stamina']);
+
+// ---- A página -------------------------------------------------------------------------------------------------------
+const $ = id => document.getElementById(id);
+const fmt = (n, d = 0) => Number.isFinite(n) ? n.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—';
+const pct = (n, d = 1) => fmt(n, d) + '%';
+const opt = (v, t, sel) => `<option value="${v}"${sel ? ' selected' : ''}>${t}</option>`;
+const monsters = DATA.monsters.slice().sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+const zoneName = Object.fromEntries(DATA.zones.map(z => [z.key, z.name]));
+
+function tierOf(mat) { return TIER[mat] || 0; }
+function maxGrade(level) { return GRADE_OPENS.filter(l => level >= l).length; }
+function totalPoints() { const l = +$('level').value || 1; return 5 * l + GRADE_POINTS[+$('grade').value || 0]; }
+
+function gemOptions(where, tier, chosen) {
+  const fits = GEMS.filter(g => where.includes(g.where));
+  return opt('', '— sem Gema —', !chosen) + fits.map(g => opt(g.id, g.name, chosen === g.id)).join('');
+}
+function rarityOptions(tier, chosen) {
+  const max = TIER_RARITY[tier];
+  return RARITIES.slice(0, (max ?? -1) + 1).map((r, i) => opt(i, r, +chosen === i)).join('');
+}
+function gemSlots(container, prefix, where, tier, slots) {
+  const old = [...container.querySelectorAll('.gem')].map(g => [g.querySelector('select').value, g.querySelectorAll('select')[1].value]);
+  let html = '';
+  for (let i = 0; i < slots; i++) {
+    const [gem, rar] = old[i] || ['', '0'];
+    html += `<div class="gem"><select id="${prefix}g${i}" aria-label="Gema ${i + 1}">${gemOptions(where, tier, gem)}</select>`
+      + `<select id="${prefix}r${i}" aria-label="Raridade da Gema ${i + 1}">${rarityOptions(tier, rar)}</select></div>`;
+  }
+  container.innerHTML = html;
+}
+function readGems(prefix, slots) {
+  const out = [];
+  for (let i = 0; i < slots; i++) {
+    const g = $(prefix + 'g' + i), r = $(prefix + 'r' + i);
+    if (g && g.value) out.push([GEMS.find(x => x.id === g.value), +r.value]);
+  }
+  return out;
+}
+// O valor de uma Gema: o do catálogo do Incus, ou o vampirismo proposto (#499) com o botão ligado.
+function gemValue(g, k, vals, r) {
+  return k === 'ls' && $('lsProposal').checked && LS_PROPOSAL[g.id] ? LS_PROPOSAL[g.id][r] : vals[r];
+}
+function dupes(gems) { const ids = gems.map(g => g[0].id); return ids.length !== new Set(ids).size; }
+
+function weaponWhere(fam) {
+  const w = ['weapon', 'any'];
+  if (fam === 'Shortbow' || fam === 'Crossbow') w.push('bow');
+  if (fam === 'Sword' || fam === 'Daggers') w.push('light');
+  if (fam === 'Longsword' || fam === 'Mace' || fam === 'Battleaxe') w.push('heavy');
+  return w;
+}
+
+function buildStatic() {
+  $('klass').innerHTML = CLASSES.map(c => opt(c.id, c.name, c.id === 'warrior')).join('');
+  $('wFamily').innerHTML = Object.entries(DATA.weapons).map(([k, w]) => opt(k, w.name, k === 'Longsword')).join('');
+  $('wMaterial').innerHTML = DATA.materials.map(m => opt(m, MAT_NAME[m], m === 'Onyxium')).join('');
+  $('aAll').innerHTML = opt('', '— escolher —', true) + Object.keys(ARMOR_SET).map(m => opt(m, MAT_NAME[m])).join('');
+  $('pieces').innerHTML = PIECES.map(p => `<div class="piece"><span class="name">${p.name}</span>`
+    + `<label>Material <select id="a_${p.id}_m">${opt('', 'Nenhuma') + Object.keys(ARMOR_SET).map(m => opt(m, MAT_NAME[m], m === 'Onyxium')).join('')}</select></label>`
+    + `<label>Aprim. <select id="a_${p.id}_e"></select></label><div class="gems" id="a_${p.id}_gems"></div></div>`).join('');
+  const accRow = (slot, label, kind) => `<div class="piece"><span class="name">${label}</span>`
+    + `<label>Tipo <select id="${slot}_t">${opt('', 'Nenhum') + ACCESSORIES[kind].map(a => opt(a.id, a.name)).join('')}</select></label>`
+    + `<label>Material <select id="${slot}_m">${ACC_TIERS.map(m => opt(m, MAT_NAME[m], m === 'Onyxium')).join('')}</select></label>`
+    + `<label>Aprim. <select id="${slot}_e"></select></label><div class="gems" id="${slot}_gems"></div></div>`;
+  $('accessories').innerHTML = accRow('ring1', 'Anel', 'ring') + accRow('ring2', 'Anel', 'ring') + accRow('amulet', 'Amuleto', 'amulet');
+  $('sourceNote').textContent = `Dados do jogo: ${DATA.source} (${DATA.monsters.length} monstros). As regras do Vires: as do código de hoje, conferidas pelo build; o equipamento: Incus #117; os acessórios: Ornamenta.`;
+}
+
+function refreshGrade() {
+  const level = Math.max(1, Math.min(100, +$('level').value || 1));
+  const max = maxGrade(level), cur = $('grade').value === '' ? max : Math.min(+$('grade').value, max);
+  $('grade').innerHTML = [0, 1, 2, 3, 4].slice(0, max + 1).map(g => opt(g, g ? 'Grau ' + ['I', 'II', 'III', 'IV'][g - 1] : 'Nenhum', g === cur)).join('');
+}
+function refreshEnh(sel, mat) {
+  const tier = tierOf(mat), max = tier ? TIER_MAX[tier] : 0, cur = Math.min(+sel.value || 0, max);
+  sel.innerHTML = Array.from({ length: max + 1 }, (_, i) => opt(i, '+' + i, i === cur)).join('');
+  sel.disabled = !max;
+}
+function refreshEquipment() {
+  const wm = $('wMaterial').value, wt = tierOf(wm);
+  refreshEnh($('wEnh'), wm);
+  gemSlots($('wGems'), 'w', weaponWhere($('wFamily').value), wt, wt ? TIER_SLOTS[wt] : 0);
+  for (const p of PIECES) {
+    const m = $(`a_${p.id}_m`).value, t = tierOf(m);
+    refreshEnh($(`a_${p.id}_e`), m);
+    gemSlots($(`a_${p.id}_gems`), `a_${p.id}_`, ['armor', 'any', p.cat], t, t ? TIER_SLOTS[t] : 0);
+  }
+  for (const slot of ['ring1', 'ring2', 'amulet']) {
+    const has = $(slot + '_t').value, m = $(slot + '_m').value, t = tierOf(m);
+    refreshEnh($(slot + '_e'), m);
+    gemSlots($(slot + '_gems'), slot + '_', [slot === 'amulet' ? 'amulet' : 'ring'], t, has && t ? TIER_SLOTS[t] : 0);
+  }
+}
+
+function refreshMonsters(keep) {
+  const q = $('mSearch').value.trim().toLowerCase();
+  const list = monsters.filter(m => !q || m.name.toLowerCase().includes(q) || m.id.toLowerCase().includes(q));
+  const cur = keep || $('monster').value;
+  $('monster').innerHTML = list.map(m => opt(m.id, `${m.name}${m.rank === 'boss' ? ' (chefe)' : m.rank === 'elite' ? ' (elite)' : ''}`, m.id === cur)).join('');
+}
+function refreshMonster() {
+  const m = monsters.find(x => x.id === $('monster').value);
+  if (!m) return;
+  const zones = Object.keys(m.zones);
+  const cur = zones.includes($('mZone').value) ? $('mZone').value : zones[zones.length - 1];
+  $('mZone').innerHTML = zones.map(z => opt(z, zoneName[z], z === cur)).join('');
+  $('mRank').value = m.rank;
+  $('mDmg').value = m.dmg ?? '';
+  setMonsterLevel(m);
+}
+function setMonsterLevel(m) {
+  const z = m.zones[$('mZone').value];
+  $('mLevel').value = z[1];
+}
+
+// ---- A conta --------------------------------------------------------------------------------------------------------
+function compute() {
+  const t = TABLES[$('table').value];
+  const level = Math.max(1, Math.min(100, +$('level').value || 1));
+  const klass = $('klass').value;
+  const grade = +$('grade').value || 0;
+  const mult = 1 + .1 * grade;
+  const pts = { F: Math.max(0, +$('pF').value || 0), I: Math.max(0, +$('pI').value || 0), D: Math.max(0, +$('pD').value || 0) };
+  const A = {}; const src = {};
+  const add = (k, v, from) => { if (!v) return; A[k] = (A[k] || 0) + v; (src[k] = src[k] || []).push([from, v]); };
+  add('hp', 100, 'Base do jogo'); add('mana', 100, 'Base do jogo'); add('stamina', 10, 'Base do jogo');
+  for (const s of 'FID') for (const [k, v] of Object.entries(t.neutral[s] || {})) add(k, v * pts[s], `Status (${STAT[s]})`);
+  if (klass) {
+    for (const s of 'FID') for (const [k, v] of Object.entries((t.classes[klass] || {})[s] || {})) add(k, v * pts[s] * mult, `Classe (${STAT[s]})`);
+    for (const [k, v] of Object.entries(ASCENSION[klass])) add(k, v * grade, 'Ascensão');
+  }
+  const warns = { weapon: [], armor: [], acc: [] };
+  // A arma.
+  const fam = $('wFamily').value, w = DATA.weapons[fam], wm = $('wMaterial').value, wt = tierOf(wm);
+  const mi = DATA.materials.indexOf(wm);
+  const base = $('oldWeapons').checked && OLD_WEAPONS[fam] ? OLD_WEAPONS[fam][mi] : w.hits[mi];
+  const wEnh = +$('wEnh').value || 0;
+  if (wEnh) add('damage', ENH.weapon[wEnh - 1], `Aprimoramento da arma (+${wEnh})`);
+  const wGems = readGems('w', wt ? TIER_SLOTS[wt] : 0);
+  for (const [g, r] of wGems) for (const [k, vals] of g.fx) add(k, gemValue(g, k, vals, r), `Gema ${g.name} (${RARITIES[r]})`);
+  if (dupes(wGems)) warns.weapon.push('A mesma Gema não repete no mesmo item.');
+  if (MIN_LEVEL[wm] > level) warns.weapon.push(`${MAT_NAME[wm]} pede o nível ${MIN_LEVEL[wm]}: no jogo, o golpe é cancelado.`);
+  const kc = CLASSES.find(c => c.id === klass);
+  if (kc && kc.weapons && !kc.weapons.includes(fam)) warns.weapon.push(`O ${kc.name} não golpeia com ${w.name.toLowerCase()} (§5.13).`);
+  // A armadura.
+  let armorHp = 0, armorRes = 0;
+  for (const p of PIECES) {
+    const m = $(`a_${p.id}_m`).value; if (!m) continue;
+    const [hp, res] = ARMOR_SET[m]; const tr = tierOf(m);
+    armorHp += hp * p.hp; armorRes += res * p.res;
+    const e = +$(`a_${p.id}_e`).value || 0;
+    if (e) add('def', ENH.armor[e - 1], `Aprimoramento (${p.name.toLowerCase()} +${e})`);
+    const gems = readGems(`a_${p.id}_`, tr ? TIER_SLOTS[tr] : 0);
+    for (const [g, r] of gems) for (const [k, vals] of g.fx) add(k, vals[r], `Gema ${g.name} (${p.name.toLowerCase()})`);
+    if (dupes(gems)) warns.armor.push(`${p.name}: a mesma Gema não repete no mesmo item.`);
+    if (MIN_LEVEL[m] > level) warns.armor.push(`${p.name} de ${MAT_NAME[m].toLowerCase()} pede o nível ${MIN_LEVEL[m]}: no jogo, ela não entra.`);
+  }
+  add('hp', Math.round(armorHp), 'Armadura do jogo');
+  // Os acessórios.
+  for (const slot of ['ring1', 'ring2', 'amulet']) {
+    const id = $(slot + '_t').value; if (!id) continue;
+    const kind = slot === 'amulet' ? 'amulet' : 'ring';
+    const acc = ACCESSORIES[kind].find(a => a.id === id), m = $(slot + '_m').value, i = ACC_TIERS.indexOf(m), tr = tierOf(m);
+    const e = +$(slot + '_e').value || 0, level_ = e ? ENH.weapon[e - 1] : 0;
+    for (const [k, vals] of acc.fx) {
+      const v = (k === 'ls' && $('lsProposal').checked ? LS_PROPOSAL.amulet : vals)[i];
+      add(k, v, `${acc.name} de ${MAT_NAME[m].toLowerCase()}`);
+      if (level_) add(k, v * level_ / 100, `Aprimoramento (${acc.name.toLowerCase()} +${e})`);
+    }
+    const gems = readGems(slot + '_', tr ? TIER_SLOTS[tr] : 0);
+    for (const [g, r] of gems) for (const [k, vals] of g.fx) add(k, gemValue(g, k, vals, r), `Gema ${g.name} (${acc.name.toLowerCase()})`);
+    if (MIN_LEVEL[m] > level) warns.acc.push(`${acc.name} de ${MAT_NAME[m].toLowerCase()} pede o nível ${MIN_LEVEL[m]}.`);
+  }
+  // A penalidade da zona: o personagem está onde o monstro escolhido está.
+  const here = DATA.zones.find(z => z.key === $('mZone').value);
+  const skipped = [];
+  let penaltyFactor = 1, penaltyDef = 0;
+  if (here && !$('noPenalty').checked && (PENALTY_IN_INSTANCES || !$('inInstance').checked)) {
+    for (const z of DATA.zones) {
+      const step = ZONE_PENALTY[z.key];
+      if (step && level < z.min && z.min <= here.min) {
+        skipped.push(z.name);
+        penaltyFactor *= 1 - step[0] / 100;
+        penaltyDef += step[1];
+      }
+    }
+  }
+  // A Aura do Mestre (§5.24, #593): a vida, o vigor e a mana em % do total, a defesa em pontos, e o ataque como um
+  // fator à parte do golpe (somado aos %, o +25 valeria +5% num Arqueiro de nível 85). Dura a base no grau que a abre
+  // e mais por grau acima, com a recarga contada do lançamento.
+  const aura = AURAS[$('aura').value];
+  if (aura) {
+    const auraGrade = +$('grade').value || 0;
+    const lasts = AURA_BASE + AURA_PER_GRADE * Math.max(0, auraGrade - AURA_GRADE);
+    const label = auraGrade < AURA_GRADE ? `Aura de ${aura.name} (abre no grau II)`
+      : `Aura de ${aura.name} (${lasts} s, recarga de ${AURA_COOLDOWN} s, ${AURA_MANA} de mana ao lançar)`;
+    for (const k of ['hp', 'stamina', 'mana']) if (aura[k]) add(k, (A[k] || 0) * aura[k] / 100, label);
+    if (aura.def) add('def', aura.def, label);
+  }
+  const auraAttack = aura ? aura.attack : 1;
+  // Os limites do Vires (AttributeLimits.factoryDefaults).
+  const cap = (k, max) => { if ((A[k] || 0) > max) A[k] = max; };
+  cap('crit', 100); cap('ls', VIRES.lifeStealCap); cap('pdef', 80); cap('mdef', 80); cap('def', 80);
+  // O golpe.
+  const kind = w.kind;
+  const typed = kind === 'phys' ? (A.phys || 0) : kind === 'magic' ? (A.magic || 0) : 0;
+  const attack = (kind === 'proj' ? (A.proj || 0) : 0) + (kind === 'phys' ? (A.light || 0) : 0);
+  const percent = (A.damage || 0) + typed + attack;
+  const hit = (base || 0) * (1 + percent / 100) * penaltyFactor * auraAttack;
+  const critChance = Math.min(100, A.crit || 0) / 100;
+  const critMult = 1 + (50 + (A.critdmg || 0)) / 100;
+  const avgHit = hit * (1 + critChance * (critMult - 1));
+  // O monstro.
+  const m = monsters.find(x => x.id === $('monster').value);
+  const zone = $('mZone').value;
+  const mLevel = Math.max(1, +$('mLevel').value || 1);
+  const rank = $('mRank').value;
+  const old = $('strongRef').checked;
+  // O multiplicador próprio de um papel (o Banqueteiro e o Gobliterador) vale no lugar do do tipo.
+  const own = !old && rank !== 'common' && VIRES.roleBonuses[m.id];
+  const [rh, rd] = own ? own : rank === 'elite' ? (old ? [2.5, 1.5] : MONSTER.elite) : rank === 'boss' ? (old ? [6, 2] : $('rankDamage579').checked ? [MONSTER.boss[0], 2] : MONSTER.boss) : [1, 1];
+  const diffTable = $('strongRef').checked ? OLD_DIFFICULTY : rank === 'common' ? ZONE_DIFFICULTY
+    : $('oldEliteZone').checked ? OLD_ELITE_DIFFICULTY : ELITE_DIFFICULTY;
+  let [zd, zh] = $('oldZone').checked ? [1, 1] : (diffTable[zone] || [1, 1]);
+  // A #578 dava à elite e ao chefe o dano dos comuns da zona; a #582 voltou ao de elite.
+  if (rank !== 'common' && !$('oldZone').checked && !old && $('rankDamage579').checked) zd = (ZONE_DIFFICULTY[zone] || [1, 1])[0];
+  const hpPer = $('oldHp').checked ? MONSTER.hpOld : MONSTER.hp;
+  const mHp = m.hp * (1 + hpPer / 100 * (mLevel - 1)) * rh * zh;
+  const mDef = Math.min(MONSTER.maxDef, MONSTER.def * (mLevel - 1));
+  const mDmgBase = +$('mDmg').value || 0;
+  const mHit = mDmgBase * (1 + MONSTER.dmg / 100 * (mLevel - 1)) * rd * zd;
+  const ownDef = (A.def || 0) + (A.pdef || 0);
+  const myDef = Math.min(80, Math.max(ownDef - penaltyDef, Math.min(ownDef, 0)));
+  const taken = mHit * (1 - armorRes) * (1 - myDef / 100);
+  const below = level - mLevel;
+  const lowerBonus = $('noLowerBonus').checked || below <= 0 ? 0
+    : Math.min(LOWER_LEVEL_BONUS[1], LOWER_LEVEL_BONUS[0] * below);
+  const lowerFactor = 1 + lowerBonus / 100;
+  const dealt = hit * lowerFactor * (1 - mDef / 100), dealtCrit = dealt * critMult;
+  const dealtAvg = avgHit * lowerFactor * (1 - mDef / 100);
+  const hp = A.hp || 0;
+  return { skipped, penaltyFactor, penaltyDef, lowerBonus, below, A, src, warns, w, fam, wm, base, hit, critChance, critMult, dealt, dealtCrit, dealtAvg, m, zone, mLevel, rank,
+    mHp, mDef, mHit, taken, hp, myDef, armorRes, level, klass, pts, total: totalPoints(), wEnh };
+}
+
+function render() {
+  const r = compute();
+  const used = r.pts.F + r.pts.I + r.pts.D;
+  $('pointsInfo').textContent = `${fmt(r.total)} pontos no nível ${r.level}`;
+  $('pointsLeft').textContent = used > r.total ? `${fmt(used - r.total)} pontos acima do que o nível dá.` : `Sobram ${fmt(r.total - used)} pontos.`;
+  $('pointsLeft').classList.toggle('over', used > r.total);
+  $('weaponInfo').textContent = `${fmt(r.base, 1)} por golpe · ${fmt(r.w.time, 2)} s`;
+  $('armorInfo').textContent = `resistência ${pct(r.armorRes * 100)}`;
+  $('weaponWarn').textContent = r.warns.weapon.join(' ');
+  $('armorWarn').textContent = r.warns.armor.join(' ');
+  $('accWarn').textContent = r.warns.acc.join(' ');
+  const z = r.m.zones[r.zone];
+  $('mMeta').textContent = `${fmt(r.m.hp)} de vida e ${r.m.dmg == null ? 'dano não lido nos dados (digite)' : fmt(r.m.dmg, 1) + ' de dano'} no jogo `
+    + `(${r.m.dmgSource || 'sem fonte'}). Nasce do nível ${z[0]} ao ${z[1]} em ${zoneName[r.zone]} (${z[2]}).`;
+  const hitsKill = r.dealtAvg > 0 ? Math.ceil(r.mHp / r.dealtAvg) : Infinity;
+  const hitsDie = r.taken > 0 ? Math.ceil(r.hp / r.taken) : Infinity;
+  const tKill = hitsKill * r.w.time;
+  const leftAfter = Math.max(0, 1 - r.taken / r.hp);
+  const perHit = r.dealtAvg / r.mHp * 100;
+  const perTime = perHit * SWORD_TIME / r.w.time;
+  $('hitsToKill').innerHTML = `${Number.isFinite(hitsKill) ? fmt(hitsKill) : '∞'} <small>golpes para matar</small>`;
+  $('hitsToDie').innerHTML = `${Number.isFinite(hitsDie) ? fmt(hitsDie) : '∞'} <small>golpes para morrer</small>`;
+  $('barFoe').style.width = Math.min(100, perHit) + '%';
+  $('barMe').style.width = (leftAfter * 100) + '%';
+  const kv = (rows) => rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+  $('meKv').innerHTML = kv([
+    ['Golpe normal', fmt(r.dealt, 1)], ['Golpe crítico', fmt(r.dealtCrit, 1)], ['Golpe médio', fmt(r.dealtAvg, 1)],
+    ['Chance de crítico', pct(r.critChance * 100)], ['Tira por golpe', pct(perHit, 2)],
+    ['No tempo de um golpe de espada', pct(perTime, 2)], ['Dano por segundo', fmt(r.dealtAvg / r.w.time, 1)],
+    ['Tempo para matar', fmt(tKill, 1) + ' s'],
+    ['Vampirismo por golpe', `${fmt(r.dealt * (r.A.ls || 0) / 100, 1)} (${pct(r.dealt * (r.A.ls || 0) / r.hp, 1)} da vida)`],
+    ['Regeneração de vida por segundo', `${fmt(r.hp * (r.A.hpregen || 0) / 100, 1)} (${pct(r.A.hpregen || 0, 2)} da vida)`],
+    ['Vida do monstro', fmt(r.mHp)], ['Defesa do monstro', pct(r.mDef)],
+  ]);
+  $('foeKv').innerHTML = kv([
+    ['Golpe do monstro', fmt(r.mHit, 1)], ['Depois da armadura e da defesa', fmt(r.taken, 1)],
+    ['Sua vida', fmt(r.hp)], ['Fica com, depois de um golpe', pct(leftAfter * 100, 0)],
+    ['Resistência da armadura', pct(r.armorRes * 100)], ['Defesa do Vires', pct(r.myDef)],
+    ['Vigor máximo', fmt(r.A.stamina || 0, 1)], ['Mana máxima', fmt(r.A.mana || 0)],
+  ]);
+  // O veredito: quanto da vida você perde para matá-lo, com um golpe do monstro a cada 1,2 s.
+  const lostPerKill = Number.isFinite(hitsKill) && r.taken > 0 ? (tKill / FOE_TIME) * r.taken / r.hp : 0;
+  const chips = [];
+  if (!r.m.dmg && !+$('mDmg').value) chips.push(['mid', 'Digite o dano do monstro']);
+  else if (lostPerKill >= 1) chips.push(['bad', 'Morre antes de matar']);
+  else if (lostPerKill >= .7) chips.push(['mid', 'Vence por pouco']);
+  else if (lostPerKill >= .35) chips.push(['mid', 'Luta justa']);
+  else chips.push(['good', 'Vence com folga']);
+  chips.push([leftAfter < .3 ? 'bad' : 'mid', `Um golpe dele tira ${pct((1 - leftAfter) * 100, 0)}`]);
+  chips.push(['mid', `Perde ~${pct(lostPerKill * 100, 0)} da vida para matá-lo`]);
+  if (r.skipped.length) chips.push(['bad', `Penalidade de ${r.skipped.length} zona${r.skipped.length > 1 ? 's' : ''} acima: `
+    + `golpe ×${fmt(r.penaltyFactor, 3)}, defesa −${fmt(r.penaltyDef)}`]);
+  if (r.lowerBonus > 0) chips.push(['good', `Monstro ${r.below} ${r.below > 1 ? 'níveis' : 'nível'} abaixo: golpe +${fmt(r.lowerBonus)}%`]);
+  $('verdict').innerHTML = chips.map(([c, t]) => `<span class="chip ${c}">${t}</span>`).join('');
+  // Os atributos.
+  const rows = Object.keys(r.A).filter(k => ATTR_NAME[k]).map(k => {
+    const parts = (r.src[k] || []).map(([f, v]) => `${f}: ${FLAT.has(k) ? fmt(v, 1) : pct(v, 2)}`).join(' · ');
+    return `<tr><td>${ATTR_NAME[k]}</td><td class="n">${FLAT.has(k) ? fmt(r.A[k], 1) : pct(r.A[k], 2)}</td><td>${parts}</td></tr>`;
+  }).join('');
+  $('attrTable').innerHTML = `<tr><th>Atributo</th><th>Total</th><th>De onde vem</th></tr>${rows}`;
+  const tier = tierOf(r.wm);
+  if (!tier) { $('enhTable').innerHTML = '<tr><td>O rústico não aprimora nem leva Gemas.</td></tr>'; return; }
+  let h = '<tr><th>Nível</th><th>Bônus de dano</th><th>Chance</th><th>Das falhas, críticas</th><th>Núcleos</th></tr>';
+  for (let i = 0; i < TIER_MAX[tier]; i++) {
+    h += `<tr${i + 1 === r.wEnh ? ' style="font-weight:600"' : ''}><td>+${i + 1}</td><td class="n">${pct(ENH.weapon[i], 0)}</td><td class="n">${pct(ENH.chance[i], 0)}</td>`
+      + `<td class="n">${pct(ENH.critical[i], 0)}</td><td class="n">${ENH.cores[i]}</td></tr>`;
+  }
+  $('enhTable').innerHTML = h + `<tr><td colspan="5">Tier ${tier}: até +${TIER_MAX[tier]}, ${TIER_SLOTS[tier]} encaixe(s), Gemas até a ${RARITIES[TIER_RARITY[tier]].toLowerCase()}. Salvaguardas no +5 e no +7.</td></tr>`;
+}
+
+function split(mode) {
+  const total = totalPoints(), k = CLASSES.find(c => c.id === $('klass').value);
+  const p = { F: 0, I: 0, D: 0 };
+  if (mode === 'main' && k && k.main) {
+    p[k.main] = Math.round(total * 2 / 3); p[k.support] = total - p[k.main];
+  } else { p.F = Math.round(total / 3); p.I = Math.round(total / 3); p.D = total - p.F - p.I; }
+  $('pF').value = p.F; $('pI').value = p.I; $('pD').value = p.D;
+}
+
+function init() {
+  buildStatic();
+  refreshGrade();
+  refreshEquipment();
+  refreshMonsters('Skeleton_Burnt_Praetorian');
+  refreshMonster();
+  const pr = monsters.find(x => x.id === 'Skeleton_Burnt_Praetorian');
+  if (pr && pr.zones.Devastated_Lands) { $('mZone').value = 'Devastated_Lands'; $('mLevel').value = 90; }
+  split('main');
+  document.addEventListener('input', e => {
+    const id = e.target.id;
+    if (id === 'level') { refreshGrade(); }
+    if (id === 'mSearch') { refreshMonsters(); refreshMonster(); }
+    render();
+  });
+  document.addEventListener('change', e => {
+    const id = e.target.id;
+    if (id === 'wMaterial' || id === 'wFamily' || /^a_.*_m$/.test(id) || /_(t|m)$/.test(id)) refreshEquipment();
+    if (id === 'aAll' && e.target.value) { for (const p of PIECES) $(`a_${p.id}_m`).value = e.target.value; refreshEquipment(); }
+    if (id === 'monster') refreshMonster();
+    if (id === 'mZone') setMonsterLevel(monsters.find(x => x.id === $('monster').value));
+    if (id === 'klass' || id === 'grade' || id === 'level') split('main');
+    render();
+  });
+  $('splitMain').addEventListener('click', () => { split('main'); render(); });
+  $('splitEven').addEventListener('click', () => { split('even'); render(); });
+  render();
+}
+init();
+</script>
+
+</html>
