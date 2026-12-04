@@ -152,6 +152,7 @@ footer p { margin: 4px 0; }
           <label>Material <select id="wMaterial"></select></label>
           <label>Aprimoramento <select id="wEnh"></select></label>
           <label>Escudo na mão secundária <select id="shield"></select></label>
+          <label>Aprimoramento do escudo <select id="shieldEnh"></select></label>
         </div>
         <div class="gems" id="wGems" style="margin-top:8px"></div>
         <p class="warn" id="weaponWarn"></p>
@@ -359,7 +360,9 @@ const TIER_RARITY = { 1: 3, 2: 2, 3: 1, 4: 0 };
 const RARITIES = ['Verde', 'Azul', 'Roxa', 'Laranja'];
 const ENH = {
   weapon: [4, 8, 12, 16, 20, 36, 52, 68, 84, 100],
-  armor: [1, 2, 3, 4, 5, 7, 9, 11, 13, 15],
+  // #797: o +N sobe a base do item numa porcentagem dela. A arma e o acessório pela tabela geral; a armadura e o escudo
+  // por esta (a defesa, a vida e o vigor da peça; a defesa do escudo).
+  armor: [5, 10, 15, 20, 25, 35, 45, 55, 65, 75],
   chance: [100, 100, 100, 80, 65, 50, 40, 30, 20, 10],
   critical: [0, 0, 0, 0, 0, 10, 15, 20, 25, 30],
   cores: [1, 1, 1, 1, 2, 2, 2, 3, 3, 3],
@@ -592,6 +595,7 @@ function refreshEnh(sel, mat) {
 function refreshEquipment() {
   const wm = $('wMaterial').value, wt = tierOf(wm);
   refreshEnh($('wEnh'), wm);
+  refreshEnh($('shieldEnh'), $('shield').value);
   gemSlots($('wGems'), 'w', weaponWhere($('wFamily').value), wt, wt ? TIER_SLOTS[wt] : 0);
   for (const p of PIECES) {
     const m = $(`a_${p.id}_m`).value.split(":")[0], t = tierOf(m);
@@ -648,7 +652,8 @@ function compute() {
   const mi = DATA.materials.indexOf(wm);
   const base = $('oldWeapons').checked && OLD_WEAPONS[fam] ? OLD_WEAPONS[fam][mi] : w.hits[mi];
   const wEnh = +$('wEnh').value || 0;
-  if (wEnh) add('damage', ENH.weapon[wEnh - 1], `Aprimoramento da arma (+${wEnh})`);
+  // #797: o +N da arma sobe a base dela, o dano do golpe: um fator à parte, e não somado aos % de dano.
+  const weaponFactor = 1 + (wEnh ? ENH.weapon[wEnh - 1] : 0) / 100;
   const wGems = readGems('w', wt ? TIER_SLOTS[wt] : 0);
   for (const [g, r] of wGems) for (const [k, vals] of g.fx) add(k, gemValue(g, k, vals, r), `Gema ${g.name} (${RARITIES[r]})`);
   if (dupes(wGems)) warns.weapon.push('A mesma Gema não repete no mesmo item.');
@@ -663,7 +668,13 @@ function compute() {
     const tr = tierOf(m);
     armorHp += set.hp[gi] * p.share; armorRes += set.res[gi] / 100 * p.share; armorStamina += set.stamina[gi] * p.share;
     const e = +$(`a_${p.id}_e`).value || 0;
-    if (e) add('def', ENH.armor[e - 1], `Aprimoramento (${p.name.toLowerCase()} +${e})`);
+    // #797: o +N da peça dá, pelo Vires, uma porcentagem da defesa, da vida e do vigor que ela mesma dá.
+    if (e) {
+      const k = ENH.armor[e - 1] / 100, label = `Aprimoramento (${p.name.toLowerCase()} +${e})`;
+      add('def', +(set.res[gi] * p.share * k).toFixed(2), label);
+      add('hp', +(set.hp[gi] * p.share * k).toFixed(2), label);
+      add('stamina', +(set.stamina[gi] * p.share * k).toFixed(2), label);
+    }
     const gems = readGems(`a_${p.id}_`, tr ? TIER_SLOTS[tr] : 0);
     for (const [g, r] of gems) for (const [k, vals] of g.fx) add(k, vals[r], `Gema ${g.name} (${p.name.toLowerCase()})`);
     if (dupes(gems)) warns.armor.push(`${p.name}: a mesma Gema não repete no mesmo item.`);
@@ -672,7 +683,12 @@ function compute() {
   add('hp', +armorHp.toFixed(2), 'Armadura (escada do Vires)');
   add('stamina', +armorStamina.toFixed(2), 'Armadura leve (vigor)');
   // O escudo do Vires na mão secundária: a defesa base (#795).
-  if ($('shield').value) add('def', SHIELD_BASE[$('shield').value], `Escudo (${MAT_NAME[$("shield").value].toLowerCase()}, base)`);
+  // O +N sobe a defesa base do escudo pela tabela da armadura (#797).
+  if ($('shield').value) {
+    const sm = $('shield').value, se = +$('shieldEnh').value || 0, name = MAT_NAME[sm].toLowerCase();
+    add('def', SHIELD_BASE[sm], `Escudo (${name}, base)`);
+    if (se) add('def', +(SHIELD_BASE[sm] * ENH.armor[se - 1] / 100).toFixed(2), `Aprimoramento (escudo +${se})`);
+  }
   // Os acessórios.
   for (const [slot, , kind] of ACC_SLOTS) {
     const id = $(slot + '_t').value; if (!id) continue;
@@ -729,7 +745,7 @@ function compute() {
   const typed = kind === 'phys' ? (A.phys || 0) : kind === 'magic' ? (A.magic || 0) : 0;
   const attack = (kind === 'proj' ? (A.proj || 0) : 0) + (kind === 'phys' ? (A.light || 0) : 0);
   const percent = (A.damage || 0) + typed + attack;
-  const hit = (base || 0) * (1 + percent / 100) * penaltyFactor * auraAttack;
+  const hit = (base || 0) * weaponFactor * (1 + percent / 100) * penaltyFactor * auraAttack;
   const critChance = Math.min(100, A.crit || 0) / 100;
   const critMult = 1 + (50 + (A.critdmg || 0)) / 100;
   const avgHit = hit * (1 + critChance * (critMult - 1));
@@ -763,7 +779,7 @@ function compute() {
   const dealtAvg = avgHit * lowerFactor * (1 - mDef / 100);
   const hp = A.hp || 0;
   return { skipped, penaltyFactor, penaltyDef, lowerBonus, below, A, src, warns, w, fam, wm, base, hit, critChance, critMult, dealt, dealtCrit, dealtAvg, m, zone, mLevel, rank,
-    mHp, mDef, mHit, taken, hp, myDef, armorRes, level, klass, pts, total: totalPoints(), wEnh };
+    mHp, mDef, mHit, taken, hp, myDef, armorRes, level, klass, pts, total: totalPoints(), wEnh, weaponFactor };
 }
 
 function render() {
@@ -772,7 +788,7 @@ function render() {
   $('pointsInfo').textContent = `${fmt(r.total)} pontos no nível ${r.level}`;
   $('pointsLeft').textContent = used > r.total ? `${fmt(used - r.total)} pontos acima do que o nível dá.` : `Sobram ${fmt(r.total - used)} pontos.`;
   $('pointsLeft').classList.toggle('over', used > r.total);
-  $('weaponInfo').textContent = `${fmt(r.base, 1)} por golpe · ${fmt(r.w.time, 2)} s`;
+  $('weaponInfo').textContent = `${fmt(r.base * r.weaponFactor, 1)} por golpe${r.wEnh ? ` (base ${fmt(r.base, 1)} +${fmt((r.weaponFactor - 1) * 100, 0)}%)` : ''} · ${fmt(r.w.time, 2)} s`;
   $('armorInfo').textContent = `resistência ${pct(r.armorRes * 100)}`;
   $('weaponWarn').textContent = r.warns.weapon.join(' ');
   $('armorWarn').textContent = r.warns.armor.join(' ');
@@ -828,7 +844,7 @@ function render() {
   $('attrTable').innerHTML = `<tr><th>Atributo</th><th>Total</th><th>De onde vem</th></tr>${rows}`;
   const tier = tierOf(r.wm);
   if (!tier) { $('enhTable').innerHTML = '<tr><td>O rústico não aprimora nem leva Gemas.</td></tr>'; return; }
-  let h = '<tr><th>Nível</th><th>Bônus de dano</th><th>Chance</th><th>Das falhas, críticas</th><th>Núcleos</th></tr>';
+  let h = '<tr><th>Nível</th><th>Na base da arma</th><th>Chance</th><th>Das falhas, críticas</th><th>Núcleos</th></tr>';
   for (let i = 0; i < TIER_MAX[tier]; i++) {
     h += `<tr${i + 1 === r.wEnh ? ' style="font-weight:600"' : ''}><td>+${i + 1}</td><td class="n">${pct(ENH.weapon[i], 0)}</td><td class="n">${pct(ENH.chance[i], 0)}</td>`
       + `<td class="n">${pct(ENH.critical[i], 0)}</td><td class="n">${ENH.cores[i]}</td></tr>`;
@@ -862,7 +878,7 @@ function init() {
   });
   document.addEventListener('change', e => {
     const id = e.target.id;
-    if (id === 'wMaterial' || id === 'wFamily' || /^a_.*_m$/.test(id) || /_(t|m)$/.test(id)) refreshEquipment();
+    if (id === 'wMaterial' || id === 'wFamily' || id === 'shield' || /^a_.*_m$/.test(id) || /_(t|m)$/.test(id)) refreshEquipment();
     if (id === 'aAll' && e.target.value) { for (const p of PIECES) $(`a_${p.id}_m`).value = e.target.value; refreshEquipment(); }
     if (id === 'monster') refreshMonster();
     if (id === 'mZone') setMonsterLevel(monsters.find(x => x.id === $('monster').value));
