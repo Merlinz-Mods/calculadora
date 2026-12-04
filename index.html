@@ -364,15 +364,20 @@ const ENH = {
   critical: [0, 0, 0, 0, 0, 10, 15, 20, 25, 30],
   cores: [1, 1, 1, 1, 2, 2, 2, 3, 3, 3],
 };
-// As armaduras: o conjunto de quatro peças da escada do Incus (vida, resistência física), dividido pelas peças na
-// proporção do ferro do jogo (cabeça 9, peito 17, mãos 7, pernas 13 de vida; 5, 9, 4, 7% de resistência).
-const ARMOR_SET = { Copper: [25, .18], Iron: [46, .25], Thorium: [76, .35], Cobalt: [91, .42], Adamantite: [121, .52],
-  Mithril: [136, .59], Onyxium: [166, .69], Prisma: [181, .76] };
+// As armaduras: a escada do Vires (#796; tools/weapon_grades/armor_ladder.py), o conjunto de quatro peças do grau 1 ao 9,
+// só defesa (a resistência da armadura do jogo), vida e vigor. A pesada dá defesa e vida; a leve, menos das duas e o
+// vigor. Cada peça dá a parte dela: cabeça 20%, peito 36%, mãos 16%, pernas 28%. A opção "Ferro:light" é a leve.
+const ARMOR_GRADES = ['Crude', 'Copper', 'Iron', 'Thorium', 'Cobalt', 'Adamantite', 'Mithril', 'Onyxium', 'Prisma'];
+const ARMOR_LADDER = {
+  heavy: { res: [15, 18, 22, 26, 30, 34, 38, 42, 46], hp: [30, 40, 50, 62, 74, 88, 102, 118, 135], stamina: [0, 0, 0, 0, 0, 0, 0, 0, 0] },
+  light: { res: [9, 11, 13, 16, 18, 20, 23, 25, 28], hp: [21, 28, 35, 43, 52, 62, 71, 83, 95], stamina: [2, 3, 4, 5, 6, 7, 8, 9, 10] },
+};
+const ARMOR_OPTIONS = ARMOR_GRADES.flatMap(m => [[m, `${MAT_NAME[m]} (pesada)`], [m + ':light', `${MAT_NAME[m]} (leve)`]]);
 const PIECES = [
-  { id: 'head', name: 'Cabeça', hp: 9 / 46, res: .2, cat: 'head' },
-  { id: 'chest', name: 'Peito', hp: 17 / 46, res: .36, cat: 'chest' },
-  { id: 'hands', name: 'Mãos', hp: 7 / 46, res: .16, cat: 'hands' },
-  { id: 'legs', name: 'Pernas', hp: 13 / 46, res: .28, cat: 'legs' },
+  { id: 'head', name: 'Cabeça', share: .2, cat: 'head' },
+  { id: 'chest', name: 'Peito', share: .36, cat: 'chest' },
+  { id: 'hands', name: 'Mãos', share: .16, cat: 'hands' },
+  { id: 'legs', name: 'Pernas', share: .28, cat: 'legs' },
 ];
 // As Gemas: DefaultSocketCatalog do Incus (verde, azul, roxa, laranja). "fx" é o atributo do Vires que a conta usa.
 const GEMS = [
@@ -561,9 +566,9 @@ function buildStatic() {
   $('klass').innerHTML = CLASSES.map(c => opt(c.id, c.name, c.id === 'warrior')).join('');
   $('wFamily').innerHTML = Object.entries(DATA.weapons).map(([k, w]) => opt(k, w.name, k === 'Longsword')).join('');
   $('wMaterial').innerHTML = DATA.materials.map(m => opt(m, MAT_NAME[m], m === 'Onyxium')).join('');
-  $('aAll').innerHTML = opt('', '— escolher —', true) + Object.keys(ARMOR_SET).map(m => opt(m, MAT_NAME[m])).join('');
+  $('aAll').innerHTML = opt('', '— escolher —', true) + ARMOR_OPTIONS.map(([v, l]) => opt(v, l)).join('');
   $('pieces').innerHTML = PIECES.map(p => `<div class="piece"><span class="name">${p.name}</span>`
-    + `<label>Material <select id="a_${p.id}_m">${opt('', 'Nenhuma') + Object.keys(ARMOR_SET).map(m => opt(m, MAT_NAME[m], m === 'Onyxium')).join('')}</select></label>`
+    + `<label>Material <select id="a_${p.id}_m">${opt('', 'Nenhuma') + ARMOR_OPTIONS.map(([v, l]) => opt(v, l, v === 'Onyxium')).join('')}</select></label>`
     + `<label>Aprim. <select id="a_${p.id}_e"></select></label><div class="gems" id="a_${p.id}_gems"></div></div>`).join('');
   const accRow = (slot, label, kind) => `<div class="piece"><span class="name">${label}</span>`
     + `<label>Tipo <select id="${slot}_t">${opt('', 'Nenhum') + ACCESSORIES[kind].map(a => opt(a.id, a.name)).join('')}</select></label>`
@@ -589,7 +594,7 @@ function refreshEquipment() {
   refreshEnh($('wEnh'), wm);
   gemSlots($('wGems'), 'w', weaponWhere($('wFamily').value), wt, wt ? TIER_SLOTS[wt] : 0);
   for (const p of PIECES) {
-    const m = $(`a_${p.id}_m`).value, t = tierOf(m);
+    const m = $(`a_${p.id}_m`).value.split(":")[0], t = tierOf(m);
     refreshEnh($(`a_${p.id}_e`), m);
     gemSlots($(`a_${p.id}_gems`), `a_${p.id}_`, ['armor', 'any', p.cat], t, t ? TIER_SLOTS[t] : 0);
   }
@@ -651,11 +656,12 @@ function compute() {
   const kc = CLASSES.find(c => c.id === klass);
   if (kc && kc.weapons && !kc.weapons.includes(fam)) warns.weapon.push(`O ${kc.name} não golpeia com ${w.name.toLowerCase()} (§5.13).`);
   // A armadura.
-  let armorHp = 0, armorRes = 0;
+  let armorHp = 0, armorRes = 0, armorStamina = 0;
   for (const p of PIECES) {
-    const m = $(`a_${p.id}_m`).value; if (!m) continue;
-    const [hp, res] = ARMOR_SET[m]; const tr = tierOf(m);
-    armorHp += hp * p.hp; armorRes += res * p.res;
+    const v = $(`a_${p.id}_m`).value; if (!v) continue;
+    const [m, kind] = v.split(':'); const set = ARMOR_LADDER[kind || 'heavy'], gi = ARMOR_GRADES.indexOf(m);
+    const tr = tierOf(m);
+    armorHp += set.hp[gi] * p.share; armorRes += set.res[gi] / 100 * p.share; armorStamina += set.stamina[gi] * p.share;
     const e = +$(`a_${p.id}_e`).value || 0;
     if (e) add('def', ENH.armor[e - 1], `Aprimoramento (${p.name.toLowerCase()} +${e})`);
     const gems = readGems(`a_${p.id}_`, tr ? TIER_SLOTS[tr] : 0);
@@ -663,7 +669,8 @@ function compute() {
     if (dupes(gems)) warns.armor.push(`${p.name}: a mesma Gema não repete no mesmo item.`);
     if (MIN_LEVEL[m] > level) warns.armor.push(`${p.name} de ${MAT_NAME[m].toLowerCase()} pede o nível ${MIN_LEVEL[m]}: no jogo, ela não entra.`);
   }
-  add('hp', Math.round(armorHp), 'Armadura do jogo');
+  add('hp', +armorHp.toFixed(2), 'Armadura (escada do Vires)');
+  add('stamina', +armorStamina.toFixed(2), 'Armadura leve (vigor)');
   // O escudo do Vires na mão secundária: a defesa base (#795).
   if ($('shield').value) add('def', SHIELD_BASE[$('shield').value], `Escudo (${MAT_NAME[$("shield").value].toLowerCase()}, base)`);
   // Os acessórios.
