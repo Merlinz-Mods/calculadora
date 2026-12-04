@@ -349,7 +349,7 @@ const CLASSES = [
   { id: 'archer', name: 'Arqueiro', main: 'D', support: 'F', weapons: ['Shortbow', 'Crossbow'] },
   { id: 'rogue', name: 'Ladino', main: 'D', support: 'F', weapons: ['Daggers'] },
 ];
-const MAT_NAME = { Crude: 'Rústico', Copper: 'Cobre', Iron: 'Ferro', Thorium: 'Tório', Cobalt: 'Cobalto',
+const MAT_NAME = { Crude: 'Rústico', Wood: 'Madeira', Copper: 'Cobre', Iron: 'Ferro', Thorium: 'Tório', Cobalt: 'Cobalto',
   Adamantite: 'Adamantita', Mithril: 'Mitril', Onyxium: 'Ônix', Prisma: 'Prisma' };
 // O Incus (#117, §2.2 e §2.3): o nível mínimo, o tier, o teto do aprimoramento, os encaixes e a raridade máxima.
 const MIN_LEVEL = { Crude: 1, Copper: 5, Iron: 15, Thorium: 30, Cobalt: 40, Adamantite: 50, Mithril: 60, Onyxium: 70, Prisma: 80 };
@@ -416,12 +416,17 @@ const GEMS = [
   { id: 'Wind', name: 'Vento', where: 'amulet', fx: [['stamina', [.5, 1, 1.5, 2]]] },
   { id: 'Aegis', name: 'Égide', where: 'amulet', fx: [['def', [1, 2, 3, 4]]] },
 ];
-// Os acessórios do Ornamenta (AccessoryValues.DEFAULT): 7 materiais, do ferro ao prisma, pela escada de cada atributo
-// (o valor do ferro e o degrau), com o salto do grau valendo dois degraus (ferro 0, tório 2, cobalto 3, adamantita 5,
-// mitril 6, ônix 8, prisma 9).
-const ACC_TIERS = ['Iron', 'Thorium', 'Cobalt', 'Adamantite', 'Mithril', 'Onyxium', 'Prisma'];
+// Os acessórios da Forja (AccessoryValues.DEFAULT): 9 materiais, da madeira ao prisma. Do ferro para cima, pela escada de
+// cada atributo (o valor do ferro e o degrau), com o salto do grau valendo dois degraus (ferro 0, tório 2, cobalto 3,
+// adamantita 5, mitril 6, ônix 8, prisma 9); a madeira e o cobre (#769, proposta), a metade e três quartos do ferro, com
+// duas casas (AccessoryValues.BELOW_IRON). A madeira não tem tier: sem Gema e sem aprimoramento, como a armadura de
+// madeira.
+const ACC_TIERS = ['Wood', 'Copper', 'Iron', 'Thorium', 'Cobalt', 'Adamantite', 'Mithril', 'Onyxium', 'Prisma'];
+const ACC_BELOW_IRON = [.5, .75];
 const ACC_STEPS = [0, 2, 3, 5, 6, 8, 9];
-const ladder = (iron, step) => ACC_STEPS.map(s => +(iron + step * s).toFixed(4));
+const round2 = v => Math.round(v * 100 + 1e-9) / 100;
+const belowIron = iron => ACC_BELOW_IRON.map(s => round2(iron * s));
+const ladder = (iron, step) => [...belowIron(iron), ...ACC_STEPS.map(s => +(iron + step * s).toFixed(4))];
 const ACCESSORIES = {
   ring: [
     { id: 'combat', name: 'Anel de combate', fx: [['damage', ladder(2, 1)], ['crit', ladder(1, .5)]] },
@@ -440,12 +445,14 @@ const ACCESSORIES = {
   ],
 };
 // A base de cada família (Forja, #795; BaseValues.DEFAULT, o base.json de fábrica), por cima da do tipo, do ferro ao
-// prisma: os anéis, dano e velocidade de movimento; os amuletos, vida e mana; as pulseiras, defesa e vigor. O +N do
-// acessório vale sobre a soma.
+// prisma, e a madeira e o cobre com a mesma parte do ferro (#769): os anéis, dano e velocidade de movimento; os
+// amuletos, vida e mana; as pulseiras, defesa e vigor. O +N do acessório vale sobre a soma.
+const withBelowIron = values => [...belowIron(values[0]), ...values];
 const FAMILY_BASE = {
-  ring: [['damage', [2, 4, 5, 7, 8, 10, 11]], ['move', [1, 2, 2.5, 3.5, 4, 5, 5.5]]],
-  amulet: [['hp', [10, 20, 25, 35, 40, 50, 55]], ['mana', [10, 20, 25, 35, 40, 50, 55]]],
-  bracelet: [['def', [1, 2, 2.5, 3.5, 4, 5, 5.5]], ['stamina', [.5, 1, 1.25, 1.75, 2, 2.5, 2.75]]],
+  ring: [['damage', withBelowIron([2, 4, 5, 7, 8, 10, 11])], ['move', withBelowIron([1, 2, 2.5, 3.5, 4, 5, 5.5])]],
+  amulet: [['hp', withBelowIron([10, 20, 25, 35, 40, 50, 55])], ['mana', withBelowIron([10, 20, 25, 35, 40, 50, 55])]],
+  bracelet: [['def', withBelowIron([1, 2, 2.5, 3.5, 4, 5, 5.5])],
+    ['stamina', withBelowIron([.5, 1, 1.25, 1.75, 2, 2.5, 2.75])]],
 };
 const ACC_SLOTS = [['ring1', 'Anel', 'ring'], ['ring2', 'Anel', 'ring'], ['amulet', 'Amuleto', 'amulet'],
   ['bracelet1', 'Pulseira', 'bracelet'], ['bracelet2', 'Pulseira', 'bracelet']];
